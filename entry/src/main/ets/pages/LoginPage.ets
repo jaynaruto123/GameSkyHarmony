@@ -6,9 +6,8 @@ import { ThemeColor } from '../utils/UIUtils';
 /**
  * 登录页 - 对齐 Android 版 activity_login.xml
  * 两种登录方式：
- *  1) 验证码登录（真实接口）：手机号 → 短信验证码 → LoginBySMS → Set-Cookie，历史同步服务端
- *  2) 密码登录（本地兜底）：手机号 + 密码注册/登录，仅本机历史隔离
- * 真机收不到短信或在线接口失败时，可切换到密码登录用本地账号。
+ *  1) 验证码登录（真实接口）：手机号 → 短信验证码（凤凰链路真实下发）→ 登录成功，历史同步服务端
+ *  2) 密码登录（本地账号）：手机号 + 密码，首次使用自动创建本地账号，历史仅存本机
  */
 @Entry
 @Component
@@ -197,7 +196,7 @@ struct LoginPage {
           }
           .width('100%').height(46)
           .border({ width: { bottom: 1 }, color: ThemeColor.DIVIDER })
-          Text('验证码由游民星空服务器发送，真机可正常接收')
+          Text('验证码由游民星空服务器下发，收不到请检查信号或稍后重发')
             .fontSize(11).fontColor(ThemeColor.TEXT3).alignSelf(ItemAlign.Start)
         } else {
           Row() {
@@ -211,7 +210,7 @@ struct LoginPage {
           }
           .width('100%').height(46)
           .border({ width: { bottom: 1 }, color: ThemeColor.DIVIDER })
-          Text('密码登录为本地账号，历史仅存本机，用于无网络时兜底')
+          Text('本地账号：首次输入手机号和密码即自动创建，历史仅存本机')
             .fontSize(11).fontColor(ThemeColor.TEXT3).alignSelf(ItemAlign.Start)
         }
       }

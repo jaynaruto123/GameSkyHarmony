@@ -6,6 +6,7 @@ import { GameCover } from '../components/GameCover';
 import { GuideItem } from '../components/GuideItem';
 import { ThemeColor } from '../utils/UIUtils';
 import { HistoryService } from '../utils/HistoryService';
+import { WebUtil } from '../utils/WebUtil';
 
 /**
  * 游戏攻略集页 - 对齐 Android 版游戏攻略集详情页
@@ -21,8 +22,21 @@ struct GameHandbookPage {
   @State url: string = '';
   @State articles: Article[] = [];
   @State showWeb: boolean = false;
+  @State searchText: string = '';
+  @StorageProp('isDark') webIsDark: boolean = false;
+  private webController: webview.WebviewController = new webview.WebviewController();
+
+  /** 按关键词过滤当前游戏的攻略文章 */
+  private filteredArticles(): Article[] {
+    const kw = this.searchText.trim().toLowerCase();
+    if (!kw) {
+      return this.articles;
+    }
+    return this.articles.filter((a: Article) => a.title.toLowerCase().includes(kw));
+  }
 
   aboutToAppear(): void {
+    WebUtil.applyUserAgent(this.webController);
     const params = router.getParams() as Record<string, string>;
     if (params) {
       this.title = params.title || '';
@@ -82,11 +96,12 @@ struct GameHandbookPage {
 
       if (this.showWeb) {
         // H5 原文（对齐 APP 内嵌 WebView）
-        Web({ src: this.url, controller: new webview.WebviewController() })
+        Web({ src: WebUtil.decorateUrl(this.url, this.webIsDark), controller: this.webController })
           .width('100%')
           .layoutWeight(1)
           .domStorageAccess(true)
           .javaScriptAccess(true)
+          .imageAccess(true)
       } else {
         Scroll() {
           Column() {
@@ -121,22 +136,41 @@ struct GameHandbookPage {
                 .fontColor(ThemeColor.TEXT1)
                 .fontWeight(FontWeight.Bold)
               Blank()
-              Text(`${this.articles.length} 篇`)
+              Text(`${this.filteredArticles().length} 篇`)
                 .fontSize(12)
                 .fontColor(ThemeColor.TEXT3)
             }
             .width('100%')
             .padding({ left: 16, right: 16, top: 16, bottom: 8 })
 
+            // 文章内搜索框
+            Row() {
+              Image($r('sys.media.ohos_ic_public_search_filled'))
+                .width(16).height(16).fillColor(ThemeColor.TEXT3)
+              TextInput({ placeholder: `在本游戏 ${this.articles.length} 篇攻略中搜索`, text: this.searchText })
+                .fontSize(13).fontColor(ThemeColor.TEXT1).placeholderColor(ThemeColor.TEXT3)
+                .backgroundColor(Color.Transparent).height(38)
+                .layoutWeight(1).margin({ left: 8 })
+                .onChange((value: string) => { this.searchText = value; })
+            }
+            .width('calc(100% - 32vp)')
+            .height(40).padding({ left: 12, right: 12 })
+            .backgroundColor(ThemeColor.BG_INPUT).borderRadius(20)
+
             // 文章列表
             Column() {
-              ForEach(this.articles, (article: Article) => {
+              ForEach(this.filteredArticles(), (article: Article) => {
                 GuideItem({ article: article, onItemClick: (a: Article) => this.goToArticle(a) })
               }, (article: Article) => article.title)
+              if (this.filteredArticles().length === 0) {
+                Text('没有匹配的攻略，换个关键词试试')
+                  .fontSize(13).fontColor(ThemeColor.TEXT3)
+                  .padding(24)
+              }
             }
             .width('100%')
             .backgroundColor(ThemeColor.WHITE)
-            .padding({ left: 0, right: 0 })
+            .padding({ left: 0, right: 0, top: 8 })
           }
           .width('100%')
         }

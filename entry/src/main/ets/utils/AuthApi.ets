@@ -152,39 +152,54 @@ export class AuthApi {
     return status.length > 0 && status !== 'None';
   }
 
-  /** 发送凤凰验证码（备用链路，签名已验证） */
+  /**
+   * 发送凤凰验证码（主用链路，实测可真实下发短信）
+   * POST/GET router 域名 auth/fhSendCode，签名 MD5(tel+"sendCode"+APP_KEY)
+   * 返回 status=1 表示短信已进入发送队列
+   */
   static async sendFenghuangCode(phone: string): Promise<SimpleResult> {
     const action = 'sendCode';
     const sign = await Md5.digest(phone + action + APP_KEY_FENGHUANG);
     const path = `auth/fhSendCode/6.0.0/0?tel=${phone}&action=${action}&code=&sign=${sign}`;
     const res: HttpResult = await HttpUtil.get(path);
-    const fail: SimpleResult = { ok: false, message: '网络异常' };
+    const fail: SimpleResult = { ok: false, message: '网络异常，请检查网络后重试' };
     if (!res.ok || !res.data) {
       return fail;
     }
+    // 服务端用 status=1 / msg 返回；兼容 errorCode=0
     const status = Number(res.data['status']);
+    const errorCode = Number(res.data['errorCode']);
+    const sent = status === 1 || (res.data['status'] === undefined && errorCode === 0);
+    const msg = String(res.data['msg'] || res.data['errorMessage'] || '');
     const result: SimpleResult = {
-      ok: status === 1,
-      message: status === 1 ? '验证码已发送' : String(res.data['msg'] || '发送失败'),
+      ok: sent,
+      message: sent ? (msg || '验证码已发送，请注意查收') : (msg || '发送失败，请稍后重试'),
     };
     return result;
   }
 
-  /** 凤凰登录，返回 fhToken */
+  /**
+   * 凤凰登录，返回 fhToken + 用户信息
+   * GET router 域名 auth/fhLogin，成功 code=0 且 data.token
+   */
   static async fenghuangLogin(phone: string, code: string): Promise<FenghuangResult> {
     const path = `auth/fhLogin/6.0.0/0?tel=${phone}&code=${code}`;
     const res: HttpResult = await HttpUtil.get(path);
     const fail: FenghuangResult = { ok: false, token: '', message: '' };
     if (!res.ok || !res.data) {
-      fail.message = '网络异常';
+      fail.message = '网络异常，请检查网络后重试';
       return fail;
     }
     const code2 = Number(res.data['code']);
     if (code2 !== 0) {
-      fail.message = String(res.data['error'] || '登录失败');
+      fail.message = String(res.data['error'] || res.data['msg'] || '验证码错误或已过期');
       return fail;
     }
-    const token = pick(res.data, ['data', 'token']);
+    const token = pick(res.data, ['data', 'token']) || pick(res.data, ['token']);
+    if (!token) {
+      fail.message = '登录失败，请重试';
+      return fail;
+    }
     const okResult: FenghuangResult = { ok: true, token: token, message: '登录成功' };
     return okResult;
   }

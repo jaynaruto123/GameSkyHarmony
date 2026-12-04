@@ -4,6 +4,7 @@ import { Article, ArticleDetail, ArticlePage, AttrItem } from '../model/Models';
 import { GameRepository } from '../data/GameRepository';
 import { ThemeColor } from '../utils/UIUtils';
 import { HistoryService } from '../utils/HistoryService';
+import { WebUtil } from '../utils/WebUtil';
 
 /**
  * 攻略文章详情页 - 对齐 Android 版图文攻略页
@@ -21,8 +22,11 @@ struct GuideDetailPage {
   @State showCatalog: boolean = false;
   // 默认加载真实 H5 原文（与 APK 行为一致）；切换到离线条目用本地结构化正文
   @State showWeb: boolean = true;
+  @StorageProp('isDark') webIsDark: boolean = false;
+  private webController: webview.WebviewController = new webview.WebviewController();
 
   aboutToAppear(): void {
+    WebUtil.applyUserAgent(this.webController);
     const params = router.getParams() as Record<string, string>;
     if (params) {
       this.title = params.title || '';
@@ -86,11 +90,12 @@ struct GuideDetailPage {
 
       if (this.showWeb) {
         if (this.url) {
-          Web({ src: this.url, controller: new webview.WebviewController() })
+          Web({ src: WebUtil.decorateUrl(this.url, this.webIsDark), controller: this.webController })
             .width('100%')
             .layoutWeight(1)
             .domStorageAccess(true)
             .javaScriptAccess(true)
+            .imageAccess(true)
         } else {
           // 无原文链接时回退到本地结构化正文
           Column() {

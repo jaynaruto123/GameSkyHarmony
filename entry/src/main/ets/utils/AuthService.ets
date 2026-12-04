@@ -10,7 +10,7 @@
  */
 import dataPreferences from '@ohos.data.preferences';
 import { AppUser, UserSession, LoginSource } from '../model/Models';
-import { AuthApi, LoginApiResult } from './AuthApi';
+import { AuthApi, LoginApiResult, FenghuangResult } from './AuthApi';
 
 const PREF_NAME: string = 'gamersky_account';
 const KEY_USERS: string = 'users';
@@ -99,28 +99,60 @@ export class AuthService {
 
   /* ---------- 真实在线登录 ---------- */
 
-  /** 发送短信验证码（真实接口） */
+  /**
+   * 发送短信验证码（真实接口）
+   * 主用凤凰链路（router 域名实测可真实下发短信，无需滑块）；
+   * 失败时回退到主站 GetVerificationCodeV2。
+   */
   static async sendCode(phone: string): Promise<AuthResult> {
     if (!AuthService.validPhone(phone.trim())) {
       return { ok: false, message: '请输入正确的 11 位手机号' };
     }
-    const res = await AuthApi.sendSmsCode(phone.trim());
-    return { ok: res.ok, message: res.message };
+    const p = phone.trim();
+    const primary = await AuthApi.sendFenghuangCode(p);
+    if (primary.ok) {
+      return { ok: true, message: primary.message };
+    }
+    // 凤凰链路失败，回退主站验证码接口
+    const fallback = await AuthApi.sendSmsCode(p);
+    return { ok: fallback.ok, message: fallback.ok ? fallback.message : primary.message };
   }
 
-  /** 短信验证码登录（真实接口），失败不自动降级（由 UI 决定是否用本地兜底） */
+  /**
+   * 验证码登录（真实接口）
+   * 主用凤凰登录（与凤凰发验证码配套）；失败回退主站 LoginBySMS。
+   * 成功后写入在线会话，历史记录走服务端同步。
+   */
   static async loginOnline(phone: string, code: string, installTime: number): Promise<AuthResult> {
     if (!AuthService.validPhone(phone.trim())) {
       return { ok: false, message: '请输入正确的 11 位手机号' };
     }
-    const res: LoginApiResult = await AuthApi.loginBySms(phone.trim(), code, installTime);
+    const p = phone.trim();
+
+    // 1) 凤凰登录（配套凤凰验证码，实测链路可用）
+    const fh: FenghuangResult = await AuthApi.fenghuangLogin(p, code.trim());
+    if (fh.ok) {
+      await AuthService.writeSession({
+        loggedIn: true,
+        phone: p,
+        nickname: '游民_' + p.substring(p.length - 4),
+        source: 'online',
+        cookie: 'fhToken=' + fh.token,
+        userId: fh.token,
+        avatar: '',
+      });
+      return { ok: true, message: '登录成功', source: 'online' };
+    }
+
+    // 2) 回退主站短信登录
+    const res: LoginApiResult = await AuthApi.loginBySms(p, code.trim(), installTime);
     if (!res.ok) {
-      return { ok: false, message: res.message };
+      return { ok: false, message: res.message || fh.message };
     }
     await AuthService.writeSession({
       loggedIn: true,
-      phone: phone.trim(),
-      nickname: res.nickname || ('游民_' + phone.substring(phone.length - 4)),
+      phone: p,
+      nickname: res.nickname || ('游民_' + p.substring(p.length - 4)),
       source: 'online',
       cookie: res.cookie,
       userId: res.userId,
@@ -177,13 +209,24 @@ export class AuthService {
     if (!AuthService.validPhone(p)) {
       return { ok: false, message: '请输入正确的 11 位手机号' };
     }
+    if (password.length < 6) {
+      return { ok: false, message: '密码至少 6 位' };
+    }
     const users = await AuthService.readUsers();
-    const user = users.find((u: AppUser) => u.phone === p);
+    let user = users.find((u: AppUser) => u.phone === p);
     if (!user) {
-      return { ok: false, message: '账号不存在，请先注册' };
+      // 本地账号不存在时自动创建，避免"用户不存在"导致无法使用历史功能。
+      // 这是本机账号，与游民星空真实账号体系相互独立，历史仅存本机。
+      user = { phone: p, password: password, nickname: '游民_' + p.substring(p.length - 4), registerTime: Date.now() };
+      users.push(user);
+      await AuthService.writeUsers(users);
+      await AuthService.writeSession({
+        loggedIn: true, phone: p, nickname: user.nickname, source: 'local', cookie: '', userId: '', avatar: '',
+      });
+      return { ok: true, message: '已创建本地账号并登录', source: 'local', user: user };
     }
     if (user.password !== password) {
-      return { ok: false, message: '密码错误' };
+      return { ok: false, message: '密码错误，请重试' };
     }
     await AuthService.writeSession({
       loggedIn: true, phone: p, nickname: user.nickname, source: 'local', cookie: '', userId: '', avatar: '',

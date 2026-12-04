@@ -2,6 +2,7 @@ import router from '@ohos.router';
 import webview from '@ohos.web.webview';
 import { ThemeColor } from '../utils/UIUtils';
 import { HistoryService } from '../utils/HistoryService';
+import { WebUtil } from '../utils/WebUtil';
 
 /**
  * 视频攻略播放页
@@ -25,8 +26,10 @@ struct VideoPlayerPage {
   @StorageProp('isDark') isDark: boolean = false;
 
   private controller: VideoController = new VideoController();
+  private webController: webview.WebviewController = new webview.WebviewController();
 
   aboutToAppear(): void {
+    WebUtil.applyUserAgent(this.webController);
     const params = router.getParams() as Record<string, string>;
     if (params) {
       this.title = params.title || '';
@@ -95,13 +98,14 @@ struct VideoPlayerPage {
         .width('100%')
       } else {
         Web({
-          src: this.embedUrl,
-          controller: new webview.WebviewController()
+          src: WebUtil.decorateIfGamersky(this.embedUrl, this.isDark),
+          controller: this.webController
         })
           .width('100%')
           .height(260)
           .domStorageAccess(true)
           .javaScriptAccess(true)
+          .imageAccess(true)
           .mixedMode(MixedMode.All)
       }
 

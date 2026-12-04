@@ -4,6 +4,7 @@ import { GameSet, VideoGuide } from '../model/Models';
 import { GameRepository, CHANNELS, RepoResult } from '../data/GameRepository';
 import { GameCover } from '../components/GameCover';
 import { ThemeColor, UIUtils } from '../utils/UIUtils';
+import { WebUtil } from '../utils/WebUtil';
 
 /**
  * 首页 - 对齐 Android 版 LibStrategyFragment
@@ -20,8 +21,10 @@ struct Index {
   @StorageProp('isDark') @Watch('onDarkChange') isDark: boolean = false;
   @State videoGuides: VideoGuide[] = GameRepository.getVideoGuides();
   @State videoLoading: boolean = false;
+  private toolsController: webview.WebviewController = new webview.WebviewController();
 
   aboutToAppear(): void {
+    WebUtil.applyUserAgent(this.toolsController);
     this.loadData();
     this.loadVideos();
   }
@@ -132,6 +135,23 @@ struct Index {
   @Builder
   GameGuidePage() {
     Column() {
+      // 明显的搜索入口（游戏 / 攻略 / 秘籍）
+      Row() {
+        Image($r('sys.media.ohos_ic_public_search_filled'))
+          .width(18).height(18).fillColor(ThemeColor.TEXT3)
+        Text('搜索游戏、攻略、秘籍...')
+          .fontSize(14).fontColor(ThemeColor.TEXT3)
+          .margin({ left: 8 })
+          .layoutWeight(1)
+      }
+      .width('calc(100% - 32vp)')
+      .height(40)
+      .margin({ top: 12, bottom: 4 })
+      .padding({ left: 14, right: 14 })
+      .backgroundColor(ThemeColor.BG_INPUT)
+      .borderRadius(20)
+      .onClick(() => this.goToSearch())
+
       // 数据来源标识
       if (!this.loading) {
         Row() {
@@ -264,13 +284,14 @@ struct Index {
   GameToolsPage() {
     Column() {
       Web({
-        src: CHANNELS[1].contentUrl || '',
-        controller: new webview.WebviewController()
+        src: WebUtil.decorateUrl(CHANNELS[1].contentUrl || '', this.isDark),
+        controller: this.toolsController
       })
         .width('100%')
         .layoutWeight(1)
         .domStorageAccess(true)
         .javaScriptAccess(true)
+        .imageAccess(true)
     }
     .width('100%')
     .layoutWeight(1)
