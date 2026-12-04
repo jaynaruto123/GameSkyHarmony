@@ -1,0 +1,12 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/SearchPage",
+    "pages/GuideDetailPage",
+    "pages/GameHandbookPage",
+    "pages/VideoPlayerPage",
+    "pages/LoginPage",
+    "pages/MinePage",
+    "pages/HistoryPage"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "游民星空鸿蒙版主模块"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "游民星空鸿蒙版"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "游民星空"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "string": [
+    {
+      "name": "app_name",
+      "value": "游民星空"
+    },
+    {
+      "name": "app_desc",
+      "value": "游民星空鸿蒙版 - 游戏攻略查询"
+    }
+  ]
+}

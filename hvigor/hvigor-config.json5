@@ -1,0 +1,23 @@
+{
+  /**
+   * modelVersion 必须与所用 SDK / Command Line Tools 版本配套。
+   * 本工程基于 API 12 (5.0.0)，对应 modelVersion 5.0.0。
+   * 若使用更高版本工具链构建报错 "Unsupported modelVersion"，
+   * 请将此处与 oh-package.json5 中的 modelVersion 同步改为工具链要求的值。
+   */
+  "modelVersion": "5.0.0",
+  "dependencies": {},
+  "execution": {
+    "parallel": true,
+    "daemon": true
+  },
+  "logging": {
+    "level": "info"
+  },
+  "debugging": {
+    "stacktrace": false
+  },
+  "nodeOptions": {
+    "maxOldSpaceSize": 8192
+  }
+}

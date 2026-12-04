@@ -1,0 +1,6 @@
+# 混淆规则配置（release 构建使用，当前已关闭混淆）
+-enable-obfuscation
+-disable-obfuscation
+
+# 保留所有代码，避免反射/序列化相关的运行时问题
+-keep
