@@ -150,3 +150,13 @@ export interface VideoGuide {
   duration: string;
 }
 
+/** 武器属性（攻略详情内的结构化数据） */
+export interface WeaponInfo {
+  name: string;
+  type: string;
+  dmg: string;
+  acc: string;
+  ctrl: string;
+  mag: string;
+}
+

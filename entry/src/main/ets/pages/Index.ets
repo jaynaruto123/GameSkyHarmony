@@ -160,7 +160,7 @@ struct Index {
           ForEach(this.gameSets, (game: GameSet) => {
             ListItem() {
               Row({ space: 12 }) {
-                GameCover({ name: game.title, coverUrl: game.cover, width: 64, height: 84, radius: 4 })
+                GameCover({ name: game.title, coverUrl: game.cover, coverWidth: 64, coverHeight: 84, radius: 4 })
                 Column({ space: 8 }) {
                   Text(game.title)
                     .fontSize(16).fontColor(ThemeColor.TEXT1).fontWeight(FontWeight.Medium)
@@ -271,7 +271,6 @@ struct Index {
         .layoutWeight(1)
         .domStorageAccess(true)
         .javaScriptAccess(true)
-        .darkMode(webview.DarkMode.AUTO)
     }
     .width('100%')
     .layoutWeight(1)

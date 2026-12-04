@@ -27,6 +27,13 @@ export interface HistoryResult {
   fromNetwork: boolean;
 }
 
+/** 上报浏览记录的请求体 */
+export interface ReadRecordBody {
+  contentUrl: string;
+  readSeconds: number;
+  bookMarkPosition: number;
+}
+
 export class HistoryService {
   private static prefs: dataPreferences.Preferences | undefined = undefined;
 
@@ -126,11 +133,12 @@ export class HistoryService {
     // 在线上报（真实接口）
     const session = AuthService.getSession();
     if (session.loggedIn && session.source === 'online' && session.cookie) {
-      await HttpUtil.post('userData/read/6.0.0/0', {
+      const body: ReadRecordBody = {
         contentUrl: item.url,
         readSeconds: 5,
         bookMarkPosition: 0,
-      }, { 'cookie': session.cookie });
+      };
+      await HttpUtil.post('userData/read/6.0.0/0', body, { 'cookie': session.cookie });
     }
   }
 

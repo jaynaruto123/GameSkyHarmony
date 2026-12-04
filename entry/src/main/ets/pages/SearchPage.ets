@@ -1,4 +1,5 @@
 import router from '@ohos.router';
+import { LengthMetrics } from '@kit.ArkUI';
 import { Article, GameSet } from '../model/Models';
 import { GameRepository, HOT_KEYWORDS, RepoResult } from '../data/GameRepository';
 import { GuideItem } from '../components/GuideItem';
@@ -177,7 +178,7 @@ struct SearchPage {
       }.width('100%').margin({ bottom: 12 })
 
       if (this.history.length > 0) {
-        Flex({ wrap: FlexWrap.Wrap, space: { main: 8, cross: 8 } }) {
+        Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(8), cross: LengthMetrics.vp(8) } }) {
           ForEach(this.history, (term: string) => {
             Text(term).fontSize(13).fontColor(ThemeColor.TEXT2)
               .backgroundColor(ThemeColor.TAG_BG).borderRadius(14)
@@ -238,7 +239,7 @@ struct SearchPage {
         ForEach(this.gameResults, (game: GameSet) => {
           ListItem() {
             Row({ space: 12 }) {
-              GameCover({ name: game.title, coverUrl: game.cover, width: 56, height: 72, radius: 4 })
+              GameCover({ name: game.title, coverUrl: game.cover, coverWidth: 56, coverHeight: 72, radius: 4 })
               Column({ space: 6 }) {
                 Text(game.title).fontSize(15).fontColor(ThemeColor.TEXT1).fontWeight(FontWeight.Medium)
                 Text(game.subtitle).fontSize(12).fontColor(ThemeColor.TEXT3)

@@ -91,7 +91,6 @@ struct GuideDetailPage {
             .layoutWeight(1)
             .domStorageAccess(true)
             .javaScriptAccess(true)
-            .darkMode(webview.DarkMode.AUTO)
         } else {
           // 无原文链接时回退到本地结构化正文
           Column() {
@@ -232,7 +231,7 @@ struct GuideDetailPage {
             .width('100%').height('70%')
             .backgroundColor(ThemeColor.WHITE)
             .borderRadius({ topLeft: 16, topRight: 16 })
-            .align({ alignContent: Alignment.Bottom })
+            .justifyContent(FlexAlign.End)
             .shadow({ radius: 20, color: ThemeColor.OVERLAY_SHADOW, offsetY: -4 })
           }
         }

@@ -14,7 +14,7 @@ import { ThemeColor } from '../utils/UIUtils';
 @Entry
 @Component
 struct HistoryPage {
-  @State tabIndex: number = 0;
+  @State currentTab: number = 0;
   @State searchHistory: string[] = [];
   @State browseHistory: BrowseHistory[] = [];
   /** 会话变化（登录/退出、切换账号）时重新加载对应账号的历史 */
@@ -111,14 +111,14 @@ struct HistoryPage {
         .backgroundColor(ThemeColor.BG_SUBTLE)
       }
 
-      Tabs({ barPosition: BarPosition.Start, index: this.tabIndex }) {
+      Tabs({ barPosition: BarPosition.Start, index: this.currentTab }) {
         TabContent() { this.SearchTab() }
           .tabBar(`搜索历史 (${this.searchHistory.length})`)
         TabContent() { this.BrowseTab() }
           .tabBar(`浏览历史 (${this.browseHistory.length})`)
       }
       .barMode(BarMode.Fixed).barWidth('100%').barHeight(44)
-      .onChange((index: number) => { this.tabIndex = index; })
+      .onChange((index: number) => { this.currentTab = index; })
       .layoutWeight(1)
     }
     .width('100%').height('100%').backgroundColor(ThemeColor.BG_PAGE)
@@ -179,7 +179,7 @@ struct HistoryPage {
           ForEach(this.browseHistory, (item: BrowseHistory) => {
             ListItem() {
               Row({ space: 12 }) {
-                GameCover({ name: item.title, coverUrl: item.cover, width: 56, height: 72, radius: 4 })
+                GameCover({ name: item.title, coverUrl: item.cover, coverWidth: 56, coverHeight: 72, radius: 4 })
                 Column({ space: 6 }) {
                   Text(item.title).fontSize(14).fontColor(ThemeColor.TEXT1).fontWeight(FontWeight.Medium)
                     .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })

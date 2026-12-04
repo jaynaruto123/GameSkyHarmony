@@ -20,6 +20,11 @@ export interface HttpResult {
   responseCode: number;
 }
 
+/** 非 JSON 响应包装（arkts 要求对象字面量必须有显式类型） */
+export interface RawTextData {
+  raw: string;
+}
+
 export class HttpUtil {
   /** GET（默认域名），可传 query 拼接好的 path 与自定义 header */
   static async get(path: string, headers?: Record<string, string>): Promise<HttpResult> {
@@ -32,19 +37,19 @@ export class HttpUtil {
   }
 
   /** POST JSON（默认域名） */
-  static async post(path: string, body: Record<string, Object>, headers?: Record<string, string>): Promise<HttpResult> {
+  static async post(path: string, body: Object, headers?: Record<string, string>): Promise<HttpResult> {
     return HttpUtil.request(BASE_URL + path, http.RequestMethod.POST, body, headers);
   }
 
   /** POST JSON 完整 URL */
-  static async postUrl(url: string, body: Record<string, Object>, headers?: Record<string, string>): Promise<HttpResult> {
+  static async postUrl(url: string, body: Object, headers?: Record<string, string>): Promise<HttpResult> {
     return HttpUtil.request(url, http.RequestMethod.POST, body, headers);
   }
 
   private static async request(
     url: string,
     method: http.RequestMethod,
-    body?: Record<string, Object>,
+    body?: Object,
     headers?: Record<string, string>
   ): Promise<HttpResult> {
     const result: HttpResult = { ok: false, data: null, error: '', headers: {}, responseCode: 0 };
@@ -88,7 +93,8 @@ export class HttpUtil {
           result.data = JSON.parse(text) as Record<string, Object>;
         } catch (parseErr) {
           // 非 JSON（如 HTML 错误页），包装成文本
-          result.data = { raw: text };
+          const wrapped: RawTextData = { raw: text };
+          result.data = JSON.parse(JSON.stringify(wrapped)) as Record<string, Object>;
         }
         result.ok = true;
       } else {

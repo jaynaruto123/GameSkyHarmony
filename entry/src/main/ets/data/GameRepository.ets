@@ -3,7 +3,7 @@
  * 主数据源：真实在线接口（对齐 Android 版 ApiManager / GSAPI）
  * 降级数据源：从真实接口抓取的内置数据（离线可用）
  */
-import { GameSet, Article, Channel, ArticleDetail, ArticlePage, AttrItem, VideoGuide } from '../model/Models';
+import { GameSet, Article, Channel, ArticleDetail, ArticlePage, AttrItem, VideoGuide, WeaponInfo } from '../model/Models';
 import { REAL_GAME_SETS, REAL_SEARCH_ARTICLES } from './RealData';
 import { HttpUtil, HttpResult } from '../utils/HttpUtil';
 
@@ -43,7 +43,7 @@ export class GameRepository {
     const res: HttpResult = await HttpUtil.post('pageUi/strategy/getStrategyList/6.0.0/0', body);
     if (res.ok && res.data) {
       try {
-        const list = res.data['listElements'] as unknown[];
+        const list = res.data['listElements'] as Object[];
         if (list && list.length > 0) {
           const sets: GameSet[] = [];
           for (const item of list) {
@@ -85,7 +85,7 @@ export class GameRepository {
     const res: HttpResult = await HttpUtil.post('search/search/6.0.0/0', body);
     if (res.ok && res.data) {
       try {
-        const list = res.data['listElements'] as unknown[];
+        const list = res.data['listElements'] as Object[];
         if (list && list.length > 0) {
           const articles: Article[] = [];
           for (const item of list) {
@@ -118,7 +118,7 @@ export class GameRepository {
     const matched = REAL_GAME_SETS.filter(g =>
       g.title.toLowerCase().includes(kw) || kw.includes(g.title.toLowerCase())
     );
-    return matched.slice(0, 10).map(g => ({
+    return matched.slice(0, 10).map((g): Article => ({
       title: `${g.title} 攻略合集`,
       cover: g.cover,
       url: g.url,
@@ -146,7 +146,7 @@ export class GameRepository {
       `${name} 全武器装备获取`, `${name} 支线任务触发条件`,
       `${name} 新手入门指南`, `${name} 白金成就解锁攻略`,
     ];
-    return topics.map((t: string, i: number) => ({
+    return topics.map((t: string, i: number): Article => ({
       title: t,
       cover: i < REAL_SEARCH_ARTICLES.length ? REAL_SEARCH_ARTICLES[i].cover : game.cover,
       url: game.url,
@@ -169,7 +169,7 @@ export class GameRepository {
     const res: HttpResult = await HttpUtil.post('search/search/6.0.0/0', body);
     if (res.ok && res.data) {
       try {
-        const list = res.data['listElements'] as unknown[];
+        const list = res.data['listElements'] as Object[];
         if (list && list.length > 0) {
           const videos: VideoGuide[] = [];
           for (const item of list) {
@@ -255,12 +255,12 @@ export class GameRepository {
   /** 获取攻略详情（正文分页，本地结构化数据） */
   static getArticleDetail(article: Article): ArticleDetail {
     if (article.title.includes('金色武器')) {
-      const weapons = [
+      const weapons: WeaponInfo[] = [
         { name: '鬼头刀尼珀.38', type: '手枪', dmg: '2.8', acc: '3.0', ctrl: '9.0', mag: '8' },
         { name: '刺客尼珀.38', type: '手枪', dmg: '3.1', acc: '3.2', ctrl: '8.5', mag: '8' },
         { name: '执法者P320', type: '手枪', dmg: '3.4', acc: '3.5', ctrl: '8.0', mag: '15' },
       ];
-      const pages: ArticlePage[] = weapons.map((w, idx) => ({
+      const pages: ArticlePage[] = weapons.map((w: WeaponInfo, idx: number): ArticlePage => ({
         page: idx + 1,
         title: `${w.type}-${w.name}`,
         paragraphs: [

@@ -11,7 +11,7 @@ export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(0x0000, 'GameSky', '%{public}s', 'Ability onCreate');
     // 初始化深色模式状态（跟随系统）
-    this.updateColorMode(this.context.config.colorMode);
+    this.updateColorMode(this.context.config.colorMode ?? ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
     // 初始化账号与历史服务（本地偏好存储，异步），并校验在线登录态是否仍有效
     AuthService.init(this.context).then(() => {
       return HistoryService.init(this.context);
@@ -27,7 +27,7 @@ export default class EntryAbility extends UIAbility {
   /** 系统配置变化（深浅色切换）时写入 AppStorage，供页面与 WebView 感知 */
   onConfigurationUpdate(newConfig: Configuration): void {
     hilog.info(0x0000, 'GameSky', 'onConfigurationUpdate colorMode=%{public}d', newConfig.colorMode);
-    this.updateColorMode(newConfig.colorMode);
+    this.updateColorMode(newConfig.colorMode ?? ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
   }
 
   private updateColorMode(colorMode: ConfigurationConstant.ColorMode): void {
@@ -38,12 +38,11 @@ export default class EntryAbility extends UIAbility {
       const win = window.getLastWindow(this.context);
       win.then((w: window.Window) => {
         w.setWindowLayoutFullScreen(false);
-        w.setWindowSystemBarProperties({
+        const barProps: window.SystemBarProperties = {
           statusBarColor: isDark ? '#191919' : '#FFFFFF',
-          statusBarIconColor: isDark ? '#E8E8E8' : '#222222',
           navigationBarColor: isDark ? '#191919' : '#FFFFFF',
-          navigationBarIconColor: isDark ? '#E8E8E8' : '#222222',
-        });
+        };
+        w.setWindowSystemBarProperties(barProps);
       }).catch((err: Error) => {
         hilog.error(0x0000, 'GameSky', 'setWindowSystemBarProperties failed: %{public}s', JSON.stringify(err));
       });

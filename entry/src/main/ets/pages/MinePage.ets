@@ -24,12 +24,15 @@ struct MinePage {
 
   private async logout(): Promise<void> {
     try {
-      const data = await promptAction.showDialog({
+      const cancelBtn: promptAction.Button = { text: '取消', color: '#666666' };
+      const okBtn: promptAction.Button = { text: '确定', color: '#EB413D' };
+      const options: promptAction.ShowDialogOptions = {
         title: '退出登录',
         message: '退出后该账号的历史仍会保留，重新登录即可查看。确定退出？',
-        buttons: [{ text: '取消' }, { text: '确定' }],
-      });
-      if (data.index === 1) {
+        buttons: [cancelBtn, okBtn],
+      };
+      const response: promptAction.ShowDialogSuccessResponse = await promptAction.showDialog(options);
+      if (response.index === 1) {
         await AuthService.logout();
         promptAction.showToast({ message: '已退出登录' });
       }

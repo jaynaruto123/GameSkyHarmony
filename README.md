@@ -72,7 +72,9 @@ export DEVECO_CLI_CLT_PATH=/你的/命令行工具目录   # 含 bin/hvigorw 与
 - DevEco Studio：登录华为账号，`File → Project Structure → Signing Configs → Auto Sign In` 自动生成签名。
 - 命令行：`devecocli signature generate` 生成签名材料并写入 `build-profile.json5`。
 
-兼容 SDK：HarmonyOS 5.0.0(12)（`modelVersion 5.0.0`）。已申请 `ohos.permission.INTERNET`。
+兼容 SDK：HarmonyOS API 26（`modelVersion 6.0.1`，Command Line Tools 26.0.1.450 实测编译通过）。已申请 `ohos.permission.INTERNET`。
+
+> 本机已实测编译成功：命令行工具链 `commandline-tools-linux-x64-26.0.1.450`，hvigor 6.26.22，产出 `entry-default-unsigned.hap`；并用 OpenHarmony 官方测试签名材料签出 `GameSkyHarmony-signed.hap`（`hap-sign-tool.jar verify-app` 校验通过）。若需上架华为应用市场，请改用华为账号的正式发布证书签名。签名流程与材料见 `signature/`。
 
 ## 五、工程结构
 ```

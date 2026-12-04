@@ -92,7 +92,7 @@ struct GameHandbookPage {
           Column() {
             // 游戏信息头
             Row({ space: 16 }) {
-              GameCover({ name: this.title, coverUrl: this.cover, width: 96, height: 128, radius: 6 })
+              GameCover({ name: this.title, coverUrl: this.cover, coverWidth: 96, coverHeight: 128, radius: 6 })
               Column({ space: 12 }) {
                 Text(this.title)
                   .fontSize(20)

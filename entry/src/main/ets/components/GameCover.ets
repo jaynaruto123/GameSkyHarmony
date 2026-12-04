@@ -8,8 +8,8 @@ import { UIUtils } from '../utils/UIUtils';
 export struct GameCover {
   @Prop name: string = '';
   @Prop coverUrl: string = '';
-  @Prop width: number = 64;
-  @Prop height: number = 84;
+  @Prop coverWidth: number = 64;
+  @Prop coverHeight: number = 84;
   @Prop radius: number = 6;
   @State loadFailed: boolean = false;
   @StorageProp('isDark') isDark: boolean = false;
@@ -24,8 +24,8 @@ export struct GameCover {
     Stack() {
       // 渐变兜底背景（末端色随深浅模式变化）
       Column()
-        .width(this.width)
-        .height(this.height)
+        .width(this.coverWidth)
+        .height(this.coverHeight)
         .borderRadius(this.radius)
         .linearGradient({
           angle: 135,
@@ -35,21 +35,21 @@ export struct GameCover {
       if (this.coverUrl && !this.loadFailed) {
         // 真实网络封面
         Image(this.coverUrl)
-          .width(this.width)
-          .height(this.height)
+          .width(this.coverWidth)
+          .height(this.coverHeight)
           .borderRadius(this.radius)
           .objectFit(ImageFit.Cover)
           .onError(() => { this.loadFailed = true; })
       } else {
         // 降级：首字占位
         Text(UIUtils.firstChar(this.name))
-          .fontSize(this.width * 0.5)
+          .fontSize(this.coverWidth * 0.5)
           .fontColor(Color.White)
           .opacity(0.9)
           .fontWeight(FontWeight.Bolder)
       }
     }
-    .width(this.width)
-    .height(this.height)
+    .width(this.coverWidth)
+    .height(this.coverHeight)
   }
 }

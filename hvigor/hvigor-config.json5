@@ -5,7 +5,7 @@
    * 若使用更高版本工具链构建报错 "Unsupported modelVersion"，
    * 请将此处与 oh-package.json5 中的 modelVersion 同步改为工具链要求的值。
    */
-  "modelVersion": "5.0.0",
+  "modelVersion": "6.0.1",
   "dependencies": {},
   "execution": {
     "parallel": true,

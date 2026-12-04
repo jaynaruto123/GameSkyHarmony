@@ -1,0 +1,15 @@
+# 构建产物
+.hvigor/
+entry/build/
+**/build/
+oh_modules/
+node_modules/
+local.properties
+
+# IDE 与系统文件
+.idea/
+.DS_Store
+*.iml
+
+# 编译缓存
+.cxx/

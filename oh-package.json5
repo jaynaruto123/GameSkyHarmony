@@ -1,4 +1,5 @@
 {
+  "modelVersion": "6.0.1",
   "name": "gamesky-harmony",
   "version": "1.0.0",
   "description": "游民星空鸿蒙版 - 游戏攻略查询",

@@ -103,7 +103,6 @@ struct VideoPlayerPage {
           .domStorageAccess(true)
           .javaScriptAccess(true)
           .mixedMode(MixedMode.All)
-          .darkMode(webview.DarkMode.AUTO)
       }
 
       // 标题与说明

@@ -2,7 +2,7 @@
  * 真实数据 - 来自游民星空 APP 接口 pageUi/strategy/getStrategyList
  * 抓取时间：2026-12-04，listName=查攻略/首页列表, contentType=youXiGongLueJi
  */
-import { GameSet } from '../model/Models';
+import { GameSet, Article } from '../model/Models';
 
 export const REAL_GAME_SETS: GameSet[] = [
   {
@@ -190,8 +190,6 @@ export const REAL_GAME_SETS: GameSet[] = [
 /**
  * 真实数据 - 来自游民星空 APP 接口 search/search (searchCatalog=gongLue)，关键词：艾尔登法环
  */
-import { Article } from '../model/Models';
-
 export const REAL_SEARCH_ARTICLES: Article[] = [
   {
     title: "《艾尔登法环》全地图探索路线指引",
