@@ -90,7 +90,10 @@ struct GuideDetailPage {
 
       if (this.showWeb) {
         if (this.url) {
-          Web({ src: WebUtil.decorateUrl(this.url, this.webIsDark), controller: this.webController })
+          Web({
+            src: WebUtil.decorateUrl(WebUtil.resolveArticleUrl(this.url), this.webIsDark),
+            controller: this.webController
+          })
             .width('100%')
             .layoutWeight(1)
             .domStorageAccess(true)

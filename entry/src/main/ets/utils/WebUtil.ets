@@ -16,6 +16,32 @@ export class WebUtil {
     '(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 GSApp/6.34.80 HarmonyOS';
 
   /**
+   * 把游民 PC 版文章地址解析为官方 H5 正文页。
+   * 接口返回的 contentUrl（www.gamersky.com/handbook/<月>/xxx.shtml）在 PC 站已 404，
+   * 官方 APP 实际展示的是 m.gamersky.com 的 H5 正文页（按 contentId 渲染，
+   * 数据来自 router.gamersky.com/@/postPage/index 接口，实测可用）。
+   * 攻略集列表页（app.gamersky.com/autoinc/ku/...）与 H5 页本身不做转换。
+   */
+  static resolveArticleUrl(url: string): string {
+    if (!url) {
+      return url;
+    }
+    // H5 正文页与攻略集列表页保持原样
+    if (url.includes('m.gamersky.com') || url.includes('app.gamersky.com')) {
+      return url;
+    }
+    if (!url.includes('gamersky.com') || !url.includes('.shtml')) {
+      return url;
+    }
+    const match: RegExpMatchArray | null = url.match(/(\d+)\.shtml/);
+    if (match) {
+      return 'https://m.gamersky.com/handbook/index.html?contentId=' + match[1] +
+        '&contentType=tieZi/gongLue&appshare=true';
+    }
+    return url;
+  }
+
+  /**
    * 给 URL 补上 APP 内嵌标识与深浅色参数。
    * 已有 query 用 & 追加，否则用 ? 追加。
    */
