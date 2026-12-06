@@ -117,9 +117,6 @@ struct GuideDetailPage {
             .domStorageAccess(true)
             .javaScriptAccess(true)
             .imageAccess(true)
-            .onControllerAttached(() => {
-              WebUtil.applyUserAgent(this.webController);
-            })
             .onPageEnd(() => {
               WebUtil.inject(this.webController, WebUtil.CLEAN_JS);
               WebUtil.inject(this.webController, WebUtil.EXPAND_JS);

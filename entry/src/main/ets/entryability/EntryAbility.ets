@@ -4,12 +4,21 @@ import window from '@ohos.window';
 import AbilityConstant from '@ohos.app.ability.AbilityConstant';
 import Want from '@ohos.app.ability.Want';
 import { Configuration, ConfigurationConstant } from '@kit.AbilityKit';
+import webview from '@ohos.web.webview';
 import { AuthService } from '../utils/AuthService';
 import { HistoryService } from '../utils/HistoryService';
+import { WebUtil } from '../utils/WebUtil';
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(0x0000, 'GameSky', '%{public}s', 'Ability onCreate');
+    // 全局设置 APP 内嵌 UA（应用级，一次生效，不在页面 onControllerAttached 里调用，
+    // 否则 setCustomUserAgent 会触发 WebView 重载，导致"先显示后空白"）。
+    try {
+      webview.WebviewController.setAppCustomUserAgent(WebUtil.GAMERSKY_UA);
+    } catch (err) {
+      hilog.error(0x0000, 'GameSky', 'setAppCustomUserAgent failed: %{public}s', JSON.stringify(err));
+    }
     // 初始化深色模式状态（跟随系统）
     this.updateColorMode(this.context.config.colorMode ?? ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
     // 初始化账号与历史服务（本地偏好存储，异步），并校验在线登录态是否仍有效

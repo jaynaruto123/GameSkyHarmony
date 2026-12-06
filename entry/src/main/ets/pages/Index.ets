@@ -306,9 +306,6 @@ struct Index {
         .domStorageAccess(true)
         .javaScriptAccess(true)
         .imageAccess(true)
-        .onControllerAttached(() => {
-          WebUtil.applyUserAgent(this.toolsController);
-        })
         .onPageEnd(() => {
           WebUtil.inject(this.toolsController, WebUtil.CLEAN_JS);
           WebUtil.inject(this.toolsController, WebUtil.MAP_CLEAN_JS);
