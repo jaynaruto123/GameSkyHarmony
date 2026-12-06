@@ -41,6 +41,20 @@ struct Index {
     // 主题切换时仅 WebView 需重建，ArkUI 颜色资源自动切换
   }
 
+  /** 返回键：工具频道 WebView 有内部历史时先回退（如从地图页返回工具首页） */
+  onBackPress(): boolean {
+    if (this.currentChannel === 2) {
+      try {
+        if (this.toolsController.accessBackward()) {
+          return true;
+        }
+      } catch (err) {
+        // 忽略
+      }
+    }
+    return false;
+  }
+
   /** 在线加载攻略集 */
   private async loadData(): Promise<void> {
     this.loading = true;
@@ -292,6 +306,17 @@ struct Index {
         .domStorageAccess(true)
         .javaScriptAccess(true)
         .imageAccess(true)
+        .onPageEnd(() => {
+          WebUtil.inject(this.toolsController, WebUtil.CLEAN_JS);
+          WebUtil.inject(this.toolsController, WebUtil.MAP_CLEAN_JS);
+        })
+        .onWindowNew((event: OnWindowNewEvent) => {
+          // 地图链接是 target="_blank"，新窗口会丢失 UA/APP 参数并导致返回键异常。
+          // 取消新窗口，改在当前 WebView 内导航并补上 APP 内嵌参数。
+          const target: string = event.targetUrl;
+          event.handler.setWebController(null);
+          this.toolsController.loadUrl(WebUtil.decorateUrl(target, this.isDark));
+        })
     }
     .width('100%')
     .layoutWeight(1)

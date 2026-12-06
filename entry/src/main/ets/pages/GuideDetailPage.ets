@@ -48,6 +48,20 @@ struct GuideDetailPage {
     }
   }
 
+  /** 返回键：WebView 有内部历史时先回退，避免直接退出页面 */
+  onBackPress(): boolean {
+    if (this.showWeb && this.url) {
+      try {
+        if (this.webController.accessBackward()) {
+          return true;
+        }
+      } catch (err) {
+        // 忽略
+      }
+    }
+    return false;
+  }
+
   private getCurrentPage(): ArticlePage | undefined {
     return this.detail?.pages.find(p => p.page === this.currentPage);
   }
@@ -99,6 +113,10 @@ struct GuideDetailPage {
             .domStorageAccess(true)
             .javaScriptAccess(true)
             .imageAccess(true)
+            .onPageEnd(() => {
+              WebUtil.inject(this.webController, WebUtil.CLEAN_JS);
+              WebUtil.inject(this.webController, WebUtil.EXPAND_JS);
+            })
         } else {
           // 无原文链接时回退到本地结构化正文
           Column() {

@@ -84,4 +84,53 @@ export class WebUtil {
       // 忽略
     }
   }
+
+  /**
+   * 页面加载完成后注入的清理脚本。
+   * 游民 H5 里这些"下载APP/在App中打开"元素用 CSS 类名固定，直接隐藏：
+   *  - .GsAppOpenButton / .GsAppOpenButton_fz  顶部"在App中打开"浮标
+   *  - .GsAppCompontTopAppDownLoad / .TopAppDownLoadFixed 顶部下载横幅
+   *  - .Recommend-openApp 正文推荐里的"打开游民APP"
+   *  - .guideDownLoad / .downLoadMain 地图页整屏下载弹窗
+   *  - #gsAreaContextOpen 展开全文的蒙层（正文已由展开脚本处理）
+   */
+  static readonly CLEAN_JS: string =
+    'var s=document.createElement("style");' +
+    's.textContent=".GsAppOpenButton,.GsAppOpenButton_fz,.GsAppCompontTopAppDownLoad,' +
+    '.TopAppDownLoadFixed,.Recommend-openApp,.guideDownLoad,.downLoadMain,' +
+    '.downLoadMain-btn,.pcCodeMain,#gsAreaContextOpen{display:none!important;}";' +
+    'document.head.appendChild(s);';
+
+  /**
+   * 正文页脚本：自动展开被折叠的长正文（H5 默认截断到固定高度，需点"展开全文"）。
+   * 用轮询等待正文渲染完成后设置 height:auto，并隐藏展开蒙层。
+   */
+  static readonly EXPAND_JS: string =
+    'var n=0;var t=setInterval(function(){' +
+    'var b=document.getElementById("gsAreaContextOpen");' +
+    'if(b){b.click();}' +
+    'var d=document.querySelector(".GsAppCompont_Detail");' +
+    'if(d&&d.firstChild){d.style.height="auto";' +
+    'var m=document.querySelector(".gsAreaContextOpen");if(m)m.style.display="none";' +
+    'clearInterval(t);}' +
+    'if(++n>40)clearInterval(t);},300);';
+
+  /**
+   * 地图页延时清理：下载弹窗是交互触发、DOM 动态插入的，需要多次扫描隐藏。
+   */
+  static readonly MAP_CLEAN_JS: string =
+    'var k=0;var m=setInterval(function(){' +
+    'var a=document.querySelectorAll(".downLoadMain,.downLoadMain-btn,.pcCodeMain,' +
+    '.guideDownLoad,.GsAppOpenButton,.GsAppOpenButton_fz");' +
+    'for(var i=0;i<a.length;i++){a[i].style.setProperty("display","none","important");}' +
+    'if(++k>30)clearInterval(m);},300);';
+
+  /** 对控制器执行注入脚本（忽略执行失败） */
+  static inject(controller: webview.WebviewController, script: string): void {
+    try {
+      controller.runJavaScript(script);
+    } catch (err) {
+      // 页面尚未就绪等场景忽略
+    }
+  }
 }
