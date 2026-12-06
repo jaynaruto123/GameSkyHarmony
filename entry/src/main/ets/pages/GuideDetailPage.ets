@@ -91,7 +91,7 @@ struct GuideDetailPage {
             .fontColor(ThemeColor.WHITE)
             .onClick(() => { this.showCatalog = !this.showCatalog; })
         }
-        Text(this.showWeb ? '正文' : '原文')
+        Text(this.showWeb ? '离线正文' : '图文正文')
           .fontSize(14)
           .fontColor(ThemeColor.WHITE)
           .margin({ left: 16 })
@@ -104,8 +104,10 @@ struct GuideDetailPage {
 
       if (this.showWeb) {
         if (this.url) {
+          // 用空 src 创建，等 controller 绑定并设好 UA 后再手动 loadUrl，
+          // 避免 Web 首帧用默认 UA 请求被游民识别为站外 → 空白/跳 PC 版。
           Web({
-            src: WebUtil.decorateUrl(WebUtil.resolveArticleUrl(this.url), this.webIsDark),
+            src: '',
             controller: this.webController
           })
             .width('100%')
@@ -116,6 +118,8 @@ struct GuideDetailPage {
             .onControllerAttached(() => {
               // controller 绑定到 Web 后立即设置 UA，确保首次加载即被识别为 APP 内嵌
               WebUtil.applyUserAgent(this.webController);
+              const target: string = WebUtil.decorateUrl(WebUtil.resolveArticleUrl(this.url), this.webIsDark);
+              this.webController.loadUrl(target);
             })
             .onPageEnd(() => {
               WebUtil.inject(this.webController, WebUtil.CLEAN_JS);
@@ -155,6 +159,17 @@ struct GuideDetailPage {
         Stack() {
           Scroll() {
             Column({ space: 0 }) {
+              // 在线正文入口（离线正文为精简摘要，完整图文请在线查看）
+              if (this.url) {
+                Row() {
+                  Text('当前为离线摘要 · 查看完整图文正文 ›')
+                    .fontSize(13).fontColor(ThemeColor.BRAND)
+                }
+                .width('100%').padding({ top: 12, bottom: 12 })
+                .justifyContent(FlexAlign.Center)
+                .backgroundColor(ThemeColor.WHITE)
+                .onClick(() => { this.showWeb = true; })
+              }
               // 标题区
               Column({ space: 10 }) {
                 Text(this.detail.article.title)
