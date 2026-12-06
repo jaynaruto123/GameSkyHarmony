@@ -26,6 +26,13 @@ export class WebUtil {
     if (!url) {
       return url;
     }
+    // 新版图文攻略 roadbooks：直接转官方 APP 端地址并带小程序模式参数，
+    // 保证在 WebView 内以移动端排版渲染（否则 www 站会跳 PC 版，横向溢出、排版错乱）
+    if (url.includes('gamersky.com/tools/guide-map/roadbooks/')) {
+      const fixed: string = url.replace('www.gamersky.com', 'app.gamersky.com');
+      const sep: string = fixed.includes('?') ? '&' : '?';
+      return fixed + sep + 'gsAppMinProgram=true&gsAppOpenWithSelf=true&appNavigationBarStyle=kNoneBar';
+    }
     // H5 正文页与攻略集列表页保持原样
     if (url.includes('m.gamersky.com') || url.includes('app.gamersky.com')) {
       return url;
@@ -41,6 +48,32 @@ export class WebUtil {
         '&contentType=tieZi/gongLue';
     }
     return url;
+  }
+
+  /**
+   * 判断页面内导航的 URL 是否需要拦截重写。
+   * 正文页里的"点击此处查看/相关内容"推荐文章是游民 PC 站 .shtml 地址（已 404），
+   * 必须拦截并转成官方 H5 正文页，否则点开是空白/404。
+   * 返回空字符串表示无需拦截。
+   */
+  static interceptNavigation(url: string, isDark: boolean): string {
+    if (!url) {
+      return '';
+    }
+    // 已是官方 H5 / 第三方链接，不拦截
+    if (url.includes('m.gamersky.com') || url.includes('app.gamersky.com')) {
+      return '';
+    }
+    // 游民 PC 站文章 .shtml -> H5 正文页
+    if (url.includes('gamersky.com') && url.includes('.shtml')) {
+      const resolved: string = WebUtil.resolveArticleUrl(url);
+      return WebUtil.decorateUrl(resolved, isDark);
+    }
+    // 新版图文攻略 roadbooks -> 统一走 resolveArticleUrl（官方 APP 端 + 小程序参数）
+    if (url.includes('gamersky.com/tools/guide-map/roadbooks/')) {
+      return WebUtil.decorateUrl(WebUtil.resolveArticleUrl(url), isDark);
+    }
+    return '';
   }
 
   /**

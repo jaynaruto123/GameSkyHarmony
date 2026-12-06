@@ -306,6 +306,9 @@ struct Index {
         .domStorageAccess(true)
         .javaScriptAccess(true)
         .imageAccess(true)
+        .onControllerAttached(() => {
+          WebUtil.applyUserAgent(this.toolsController);
+        })
         .onPageEnd(() => {
           WebUtil.inject(this.toolsController, WebUtil.CLEAN_JS);
           WebUtil.inject(this.toolsController, WebUtil.MAP_CLEAN_JS);
@@ -315,7 +318,17 @@ struct Index {
           // 取消新窗口，改在当前 WebView 内导航并补上 APP 内嵌参数。
           const target: string = event.targetUrl;
           event.handler.setWebController(null);
-          this.toolsController.loadUrl(WebUtil.decorateUrl(target, this.isDark));
+          const rewritten: string = WebUtil.interceptNavigation(target, this.isDark);
+          this.toolsController.loadUrl(rewritten ? rewritten : WebUtil.decorateUrl(target, this.isDark));
+        })
+        .onLoadIntercept((event: OnLoadInterceptEvent) => {
+          const target: string = event.data.getRequestUrl();
+          const rewritten: string = WebUtil.interceptNavigation(target, this.isDark);
+          if (rewritten) {
+            this.toolsController.loadUrl(rewritten);
+            return true;
+          }
+          return false;
         })
     }
     .width('100%')

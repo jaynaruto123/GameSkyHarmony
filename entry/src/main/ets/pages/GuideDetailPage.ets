@@ -113,9 +113,31 @@ struct GuideDetailPage {
             .domStorageAccess(true)
             .javaScriptAccess(true)
             .imageAccess(true)
+            .onControllerAttached(() => {
+              // controller 绑定到 Web 后立即设置 UA，确保首次加载即被识别为 APP 内嵌
+              WebUtil.applyUserAgent(this.webController);
+            })
             .onPageEnd(() => {
               WebUtil.inject(this.webController, WebUtil.CLEAN_JS);
               WebUtil.inject(this.webController, WebUtil.EXPAND_JS);
+            })
+            .onLoadIntercept((event: OnLoadInterceptEvent) => {
+              // 正文内"点击此处查看/相关内容"等推荐文章是 PC 站 .shtml（404），
+              // 拦截后转成官方 H5 正文页在当前 WebView 打开。
+              const target: string = event.data.getRequestUrl();
+              const rewritten: string = WebUtil.interceptNavigation(target, this.webIsDark);
+              if (rewritten) {
+                this.webController.loadUrl(rewritten);
+                return true;
+              }
+              return false;
+            })
+            .onWindowNew((event: OnWindowNewEvent) => {
+              // 推荐文章若要求新窗口打开，取消新窗口并在当前 WebView 内导航。
+              const target: string = event.targetUrl;
+              event.handler.setWebController(null);
+              const rewritten: string = WebUtil.interceptNavigation(target, this.webIsDark);
+              this.webController.loadUrl(rewritten ? rewritten : WebUtil.decorateUrl(target, this.webIsDark));
             })
         } else {
           // 无原文链接时回退到本地结构化正文
