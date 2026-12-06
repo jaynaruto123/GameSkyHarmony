@@ -177,3 +177,19 @@ export interface OnlineArticle {
   ok: boolean;
 }
 
+/** 正文块类型 */
+export type ContentBlockType = 'text' | 'heading' | 'image' | 'link';
+
+/**
+ * 解析后的正文块（用于原生 Text/Image 渲染，绕开 WebView）
+ */
+export interface ContentBlock {
+  type: ContentBlockType;
+  /** text/heading/link 的显示文本 */
+  text: string;
+  /** image 的图片地址 */
+  url: string;
+  /** link 的跳转地址 */
+  href: string;
+}
+

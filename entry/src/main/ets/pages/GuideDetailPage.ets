@@ -1,20 +1,20 @@
 import router from '@ohos.router';
 import webview from '@ohos.web.webview';
-import { Article, ArticleDetail, ArticlePage, AttrItem, OnlineArticle } from '../model/Models';
+import { Article, ArticleDetail, ArticlePage, AttrItem, OnlineArticle, ContentBlock, ContentBlockType } from '../model/Models';
 import { GameRepository } from '../data/GameRepository';
 import { ThemeColor } from '../utils/UIUtils';
 import { HistoryService } from '../utils/HistoryService';
 import { WebUtil } from '../utils/WebUtil';
-import { ArticleHtmlBuilder } from '../utils/ArticleHtmlBuilder';
+import { ArticleParser } from '../utils/ArticleParser';
 
 /**
  * 攻略文章详情页 - 对齐 Android 版图文攻略页
  *
- * 正文渲染策略（1.0.10 起，根治"先显示后空白"）：
- *  - 默认用 postPage/index 接口在原生侧取干净正文 HTML，本地 loadData 渲染，
- *    不加载远程 H5 页面，彻底绕开 UA 判断/XHR/注入时序/二次重载等不可控环节。
- *  - 分页由原生按 pageNum 重新取正文（0/1=第1页，2=第2页 ...）。
- *  - 保留"在线原文"入口可打开远程 H5 页作为兜底；"离线正文"为本地结构化摘要。
+ * 正文渲染（1.0.13 起彻底重构）：
+ *  - 原生取 postPage/index 正文，解析成结构化块，用原生 Text/Image 渲染。
+ *    完全不使用 WebView 渲染正文，从根本上消除"先显示后空白"这类 WebView 重载问题。
+ *  - 分页由原生按 pageNum 重新取正文。
+ *  - 仅当取不到正文时（roadbooks 新版图文攻略等）才降级用 WebView 加载远程 H5。
  */
 @Entry
 @Component
@@ -24,25 +24,22 @@ struct GuideDetailPage {
   @State url: string = '';
   @State detail: ArticleDetail | undefined = undefined;
   @State currentPage: number = 1;
-  @State showCatalog: boolean = false;
-  // showWeb=true 显示正文（本地渲染）；false 显示离线结构化摘要
-  @State showWeb: boolean = true;
-  @StorageProp('isDark') @Watch('onDarkChange') webIsDark: boolean = false;
+  @StorageProp('isDark') webIsDark: boolean = false;
 
-  // 在线正文状态
-  @State articleHtml: string = '';
-  @State pageCount: number = 0;
-  @State pageNames: string[] = [];
+  @State showWeb: boolean = true;
   @State loadingContent: boolean = true;
   @State contentFromNet: boolean = false;
-  @State useRemoteFallback: boolean = false;
+  @State pageCount: number = 0;
+  @State pageNames: string[] = [];
+  @State blocks: ContentBlock[] = [];
 
+  // 仅远程兜底用
+  @State useRemoteFallback: boolean = false;
+  @State remoteUrl: string = '';
   private webController: webview.WebviewController = new webview.WebviewController();
-  private controllerAttached: boolean = false;
 
   aboutToAppear(): void {
-    // UA 已在 EntryAbility.onCreate 用 setAppCustomUserAgent 全局设置；
-    // 页面级绝不能再调 setCustomUserAgent，否则会触发 WebView 二次重载导致正文空白。
+    // UA 已在 EntryAbility 全局设置；页面级绝不再 setCustomUserAgent（会触发重载）。
     const params = router.getParams() as Record<string, string>;
     if (params) {
       this.title = params.title || '';
@@ -51,7 +48,6 @@ struct GuideDetailPage {
     }
     const article: Article = { title: this.title, cover: this.cover, url: this.url };
     this.detail = GameRepository.getArticleDetail(article);
-    // 记录浏览历史（按账号隔离）
     if (this.title) {
       HistoryService.addBrowseHistory({
         url: this.url || ('article:' + this.title),
@@ -65,44 +61,24 @@ struct GuideDetailPage {
     this.loadContent(1);
   }
 
-  /** 深浅色切换时用新配色重新渲染本地正文 */
-  onDarkChange(): void {
-    if (this.showWeb && this.articleHtml.length > 0 && this.controllerAttached) {
-      this.renderLocalHtml();
-    }
-  }
-
-  /** 原生取正文（page 为 1-based 页码），取到后本地渲染 */
+  /** 原生取正文(page 1-based)，解析成块，用原生组件渲染 */
   private async loadContent(page: number): Promise<void> {
     this.loadingContent = true;
     const result: OnlineArticle = await GameRepository.fetchArticleContent(this.url, page + 1);
     if (result.ok && result.contentHtml.length > 0) {
+      this.blocks = ArticleParser.parse(result.contentHtml);
       this.pageNames = result.pageNames;
       this.pageCount = result.pageNames.length > 0 ? result.pageNames.length : 1;
       this.currentPage = page;
-      // pageNum = page+1，返回 pageIndex 与页码的对应：page1 -> idx0, page2 -> idx1 ...
-      this.articleHtml = ArticleHtmlBuilder.build(result.contentHtml, this.webIsDark);
       this.contentFromNet = true;
       this.useRemoteFallback = false;
-      this.renderLocalHtml();
     } else {
-      // 取不到正文（roadbooks 或网络异常）：降级加载远程 H5 原文页
+      // 取不到正文：降级用 WebView 加载远程 H5 原文页
       this.contentFromNet = false;
       this.useRemoteFallback = true;
+      this.remoteUrl = WebUtil.decorateUrl(WebUtil.resolveArticleUrl(this.url), this.webIsDark);
     }
     this.loadingContent = false;
-  }
-
-  /** 把本地 HTML 写入 WebView（不触发重载） */
-  private renderLocalHtml(): void {
-    if (!this.controllerAttached || !this.articleHtml) {
-      return;
-    }
-    try {
-      this.webController.loadData(this.articleHtml, 'text/html', 'UTF-8', 'https://m.gamersky.com/');
-    } catch (err) {
-      // 控制器尚未就绪时忽略，onControllerAttached 会再渲染一次
-    }
   }
 
   private switchPage(page: number): void {
@@ -112,7 +88,18 @@ struct GuideDetailPage {
     this.loadContent(page);
   }
 
-  /** 返回键：WebView 有内部历史时先回退，避免直接退出页面 */
+  private openLink(href: string): void {
+    if (!href) {
+      return;
+    }
+    // 游民 PC .shtml 转 H5 正文页后打开
+    const resolved: string = WebUtil.decorateUrl(WebUtil.resolveArticleUrl(href), this.webIsDark);
+    router.pushUrl({
+      url: 'pages/GuideDetailPage',
+      params: { title: '', cover: '', url: resolved }
+    });
+  }
+
   onBackPress(): boolean {
     if (this.showWeb && this.useRemoteFallback && this.url) {
       try {
@@ -130,72 +117,105 @@ struct GuideDetailPage {
     return this.detail?.pages.find(p => p.page === this.currentPage);
   }
 
+  /** 正文块渲染器（原生） */
+  @Builder
+  renderBlock(block: ContentBlock) {
+    if (block.type === 'image' as ContentBlockType) {
+      Image(block.url)
+        .width('100%')
+        .alt('攻略图片')
+        .objectFit(ImageFit.Contain)
+        .margin({ top: 10, bottom: 10 })
+    } else if (block.type === 'heading' as ContentBlockType) {
+      Text(block.text)
+        .fontSize(17)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(ThemeColor.BRAND)
+        .width('100%')
+        .padding({ top: 14, bottom: 6 })
+    } else if (block.type === 'link' as ContentBlockType) {
+      Text(block.text)
+        .fontSize(15)
+        .fontColor(ThemeColor.BRAND)
+        .lineHeight(26)
+        .width('100%')
+        .padding({ top: 4, bottom: 4 })
+        .onClick(() => this.openLink(block.href))
+    } else {
+      Text(block.text)
+        .fontSize(15)
+        .fontColor(ThemeColor.TEXT1)
+        .lineHeight(26)
+        .width('100%')
+        .margin({ top: 4, bottom: 4 })
+    }
+  }
+
   build() {
     Column() {
-      // 顶部栏
       Row() {
         Image($r('sys.media.ohos_ic_public_arrow_left'))
           .width(20).height(20)
           .fillColor(ThemeColor.WHITE)
           .onClick(() => router.back())
         Text('攻略详情')
-          .fontSize(17)
-          .fontColor(ThemeColor.WHITE)
-          .fontWeight(FontWeight.Medium)
+          .fontSize(17).fontColor(ThemeColor.WHITE).fontWeight(FontWeight.Medium)
           .margin({ left: 8 })
         Blank()
         Text(this.showWeb ? '离线正文' : '图文正文')
-          .fontSize(14)
-          .fontColor(ThemeColor.WHITE)
-          .margin({ left: 16 })
+          .fontSize(14).fontColor(ThemeColor.WHITE).margin({ left: 16 })
           .onClick(() => { this.showWeb = !this.showWeb; })
       }
-      .width('100%')
-      .height(56)
-      .padding({ left: 16, right: 16 })
+      .width('100%').height(56).padding({ left: 16, right: 16 })
       .backgroundColor(ThemeColor.BRAND)
 
       if (this.showWeb) {
         Stack() {
-          if (this.useRemoteFallback && this.url) {
-            // 兜底：加载远程 H5 原文页（如 roadbooks 新版图文攻略）
+          if (this.useRemoteFallback && this.remoteUrl.length > 0) {
+            // 兜底：取不到正文时用 WebView 加载远程 H5（roadbooks 等）
             Web({
-              src: WebUtil.decorateUrl(WebUtil.resolveArticleUrl(this.url), this.webIsDark),
+              src: this.remoteUrl,
               controller: this.webController
             })
-              .width('100%')
-              .height('100%')
+              .width('100%').height('100%')
               .domStorageAccess(true)
               .javaScriptAccess(true)
               .imageAccess(true)
-              .onControllerAttached(() => {
-                this.controllerAttached = true;
-              })
               .onPageEnd(() => {
                 WebUtil.inject(this.webController, WebUtil.CLEAN_JS);
                 WebUtil.inject(this.webController, WebUtil.EXPAND_JS);
                 WebUtil.inject(this.webController, WebUtil.MAP_CLEAN_JS);
               })
           } else if (this.url) {
-            // 主路径：本地渲染原生取到的正文
-            Web({
-              src: 'about:blank',
-              controller: this.webController
-            })
+            // 主路径：原生 Text/Image 渲染正文
+            Scroll() {
+              Column({ space: 0 }) {
+                // 标题
+                Text(this.title || (this.detail?.article.title || ''))
+                  .fontSize(20).fontWeight(FontWeight.Bolder)
+                  .fontColor(ThemeColor.TEXT1).width('100%')
+                  .padding({ bottom: 10 })
+                Row({ space: 12 }) {
+                  Text('游民星空').fontSize(12).fontColor(ThemeColor.BRAND)
+                  Text('攻略').fontSize(12).fontColor(ThemeColor.TEXT3)
+                }.width('100%').padding({ bottom: 12 })
+                .border({ width: { bottom: 1 }, color: ThemeColor.DIVIDER })
+
+                if (this.contentFromNet) {
+                  ForEach(this.blocks, (block: ContentBlock) => {
+                    this.renderBlock(block)
+                  }, (block: ContentBlock) => block.type.toString() + block.text + block.url)
+                } else if (!this.loadingContent) {
+                  Text('正文暂时无法加载，请检查网络后重试，或点击右上角"离线正文"查看摘要。')
+                    .fontSize(14).fontColor(ThemeColor.TEXT3)
+                    .width('100%').padding(20)
+                }
+              }
               .width('100%')
-              .height('100%')
-              .domStorageAccess(true)
-              .javaScriptAccess(true)
-              .imageAccess(true)
-              .onControllerAttached(() => {
-                this.controllerAttached = true;
-                this.renderLocalHtml();
-              })
-          } else {
-            Column() {
-              Text('该条目暂无原文链接').fontSize(14).fontColor(ThemeColor.TEXT3)
+              .padding({ left: 16, right: 16, top: 14, bottom: 24 })
             }
-            .width('100%').height('100%').justifyContent(FlexAlign.Center)
+            .width('100%').height('100%')
+            .backgroundColor(ThemeColor.BG_PAGE)
           }
 
           if (this.loadingContent) {
@@ -203,19 +223,14 @@ struct GuideDetailPage {
               LoadingProgress().width(26).height(26).color(ThemeColor.BRAND)
               Text('正文加载中...').fontSize(13).fontColor(ThemeColor.TEXT2).margin({ left: 8 })
             }
-            .padding(12)
-            .backgroundColor(ThemeColor.BG_CARD)
-            .borderRadius(8)
+            .padding(12).backgroundColor(ThemeColor.BG_CARD).borderRadius(8)
           }
         }
-        .width('100%')
-        .layoutWeight(1)
+        .width('100%').layoutWeight(1)
 
-        // 分页控制条（正文多页时显示）
         if (this.contentFromNet && this.pageCount > 1) {
           Row() {
-            Button('上一页')
-              .fontSize(13).height(32)
+            Button('上一页').fontSize(13).height(32)
               .backgroundColor(this.currentPage > 1 ? ThemeColor.BRAND : ThemeColor.BTN_DISABLED)
               .enabled(this.currentPage > 1)
               .onClick(() => this.switchPage(this.currentPage - 1))
@@ -228,14 +243,12 @@ struct GuideDetailPage {
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
               }
             }.layoutWeight(1).alignItems(HorizontalAlign.Center)
-            Button('下一页')
-              .fontSize(13).height(32)
+            Button('下一页').fontSize(13).height(32)
               .backgroundColor(this.currentPage < this.pageCount ? ThemeColor.BRAND : ThemeColor.BTN_DISABLED)
               .enabled(this.currentPage < this.pageCount)
               .onClick(() => this.switchPage(this.currentPage + 1))
           }
-          .width('100%')
-          .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+          .width('100%').padding({ left: 12, right: 12, top: 8, bottom: 8 })
           .backgroundColor(ThemeColor.BG_CARD)
         }
       } else if (this.detail) {
@@ -244,7 +257,7 @@ struct GuideDetailPage {
             Column({ space: 0 }) {
               if (this.url) {
                 Row() {
-                  Text(this.contentFromNet ? '当前为在线正文 · 查看完整图文原文 ›' : '当前为离线摘要 · 查看图文原文 ›')
+                  Text('当前为离线摘要 · 查看图文正文 ›')
                     .fontSize(13).fontColor(ThemeColor.BRAND)
                 }
                 .width('100%').padding({ top: 12, bottom: 12 })
@@ -272,33 +285,14 @@ struct GuideDetailPage {
                 })
               }
               .width('100%').padding(16).backgroundColor(ThemeColor.WHITE)
-
-              if (this.getCurrentPage() && this.getCurrentPage()!.attributes.length > 0) {
-                Column() {
-                  Text('属性一览').fontSize(16).fontColor(ThemeColor.TEXT1).fontWeight(FontWeight.Bold)
-                    .alignSelf(ItemAlign.Start).margin({ bottom: 10 })
-                  ForEach(this.getCurrentPage()!.attributes, (attr: AttrItem) => {
-                    Row() {
-                      Text(attr.label).fontSize(14).fontColor(ThemeColor.TEXT2).width('40%')
-                      Text(attr.value).fontSize(14).fontColor(ThemeColor.TEXT1).layoutWeight(1)
-                    }
-                    .width('100%').padding({ top: 8, bottom: 8 })
-                    .border({ width: { bottom: 1 }, color: ThemeColor.DIVIDER })
-                  })
-                }
-                .width('100%').padding(16).backgroundColor(ThemeColor.WHITE).margin({ top: 8 })
-              }
             }
             .width('100%')
           }
-          .layoutWeight(1)
-          .backgroundColor(ThemeColor.BG_PAGE)
+          .layoutWeight(1).backgroundColor(ThemeColor.BG_PAGE)
         }
-        .width('100%')
-        .layoutWeight(1)
+        .width('100%').layoutWeight(1)
       }
     }
-    .width('100%')
-    .height('100%')
+    .width('100%').height('100%')
   }
 }
