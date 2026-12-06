@@ -106,6 +106,61 @@ export class GameRepository {
     return { data: GameRepository.searchArticlesLocal(kw), fromNetwork: false };
   }
 
+  /**
+   * 在线搜索游戏（searchCatalog=youXi）
+   * 接口返回 gameInfo（id/封面/平台），这里转成 GameSet 复用游戏列表 UI。
+   * 攻略集地址按 APP 实际规则用 gsGameId 构造。
+   */
+  static async fetchSearchGames(keyword: string, page: number = 1): Promise<RepoResult<GameSet[]>> {
+    const kw = keyword.trim();
+    if (!kw) {
+      return { data: [], fromNetwork: false };
+    }
+    const body: Record<string, Object> = {
+      'searchKey': kw,
+      'searchCatalog': 'youXi',
+      'pageIndex': page,
+      'pageSize': 10,
+      'deviceId': 'harmony',
+    };
+    const res: HttpResult = await HttpUtil.post('search/search/6.0.0/0', body);
+    if (res.ok && res.data) {
+      try {
+        const list = res.data['listElements'] as Object[];
+        if (list && list.length > 0) {
+          const games: GameSet[] = [];
+          for (const item of list) {
+            const obj = item as Record<string, Object>;
+            const info = obj['gameInfo'] as Record<string, Object>;
+            if (!info) {
+              continue;
+            }
+            const idValue: Object = info['id'];
+            if (typeof idValue !== 'number') {
+              continue;
+            }
+            const id: number = idValue as number;
+            const platforms = info['platformNames'] as string[];
+            games.push({
+              title: String(obj['title'] || ''),
+              subtitle: platforms && platforms.length > 0 ? platforms.join(' / ') : '游戏资料',
+              cover: String(info['coverImageUrl'] || ''),
+              url: 'https://app.gamersky.com/autoinc/ku/kuinc_strategyset_list_static_6.0/' +
+                id.toString() + '.shtml?gsGameId=' + id.toString() +
+                '&gsAppChannel=gongLue&timestamp=20211228',
+            });
+          }
+          if (games.length > 0) {
+            return { data: games, fromNetwork: true };
+          }
+        }
+      } catch (err) {
+        // 解析失败则降级
+      }
+    }
+    return { data: GameRepository.searchGameSetsLocal(kw), fromNetwork: false };
+  }
+
   /** 本地搜索（降级用） */
   static searchArticlesLocal(keyword: string): Article[] {
     const kw = keyword.trim().toLowerCase();

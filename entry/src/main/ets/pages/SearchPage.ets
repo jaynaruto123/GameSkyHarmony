@@ -57,10 +57,11 @@ struct SearchPage {
     }
     this.searching = true;
     this.searched = true;
-    const result: RepoResult<Article[]> = await GameRepository.fetchSearchArticles(kw, 1);
-    this.articleResults = result.data;
-    this.gameResults = GameRepository.searchGameSetsLocal(kw);
-    this.fromNetwork = result.fromNetwork;
+    const articleResult: RepoResult<Article[]> = await GameRepository.fetchSearchArticles(kw, 1);
+    const gameResult: RepoResult<GameSet[]> = await GameRepository.fetchSearchGames(kw, 1);
+    this.articleResults = articleResult.data;
+    this.gameResults = gameResult.data;
+    this.fromNetwork = articleResult.fromNetwork || gameResult.fromNetwork;
     this.searching = false;
   }
 

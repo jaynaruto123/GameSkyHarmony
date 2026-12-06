@@ -35,8 +35,10 @@ export class WebUtil {
     }
     const match: RegExpMatchArray | null = url.match(/(\d+)\.shtml/);
     if (match) {
+      // 注意：不能带 appshare=true，否则 H5 进入"站外分享"模式，
+      // 会在正文里显示"打开游民APP"提示条；APP 内嵌应走普通正文模式。
       return 'https://m.gamersky.com/handbook/index.html?contentId=' + match[1] +
-        '&contentType=tieZi/gongLue&appshare=true';
+        '&contentType=tieZi/gongLue';
     }
     return url;
   }
