@@ -116,47 +116,67 @@ export class GameRepository {
     if (!kw) {
       return { data: [], fromNetwork: false };
     }
-    const body: Record<string, Object> = {
-      'searchKey': kw,
-      'searchCatalog': 'youXi',
-      'pageIndex': page,
-      'pageSize': 10,
-      'deviceId': 'harmony',
-    };
-    const res: HttpResult = await HttpUtil.post('search/search/6.0.0/0', body);
-    if (res.ok && res.data) {
+    // 实测游民搜索接口存在 bug：pageSize 越大返回结果反而越少
+    // （"鬼武者" pageSize=10 返回 0 条，pageSize=5 才返回 2 条）。
+    // 因此固定用 pageSize=5，并循环翻页合并，既保证小众游戏能搜到，
+    // 也能像 pageSize=10 那样取满热门词（如"007"）的较多结果。
+    const games: GameSet[] = [];
+    const seenIds: Set<number> = new Set<number>();
+    let networkOk: boolean = false;
+    for (let p: number = page; p < page + 4; p++) {
+      const body: Record<string, Object> = {
+        'searchKey': kw,
+        'searchCatalog': 'youXi',
+        'pageIndex': p,
+        'pageSize': 5,
+        'deviceId': 'harmony',
+      };
+      const res: HttpResult = await HttpUtil.post('search/search/6.0.0/0', body);
+      if (!(res.ok && res.data)) {
+        break;
+      }
+      const list = res.data['listElements'] as Object[];
+      if (!list || list.length === 0) {
+        break;
+      }
+      networkOk = true;
       try {
-        const list = res.data['listElements'] as Object[];
-        if (list && list.length > 0) {
-          const games: GameSet[] = [];
-          for (const item of list) {
-            const obj = item as Record<string, Object>;
-            const info = obj['gameInfo'] as Record<string, Object>;
-            if (!info) {
-              continue;
-            }
-            const idValue: Object = info['id'];
-            if (typeof idValue !== 'number') {
-              continue;
-            }
-            const id: number = idValue as number;
-            const platforms = info['platformNames'] as string[];
-            games.push({
-              title: String(obj['title'] || ''),
-              subtitle: platforms && platforms.length > 0 ? platforms.join(' / ') : '游戏资料',
-              cover: String(info['coverImageUrl'] || ''),
-              url: 'https://app.gamersky.com/autoinc/ku/kuinc_strategyset_list_static_6.0/' +
-                id.toString() + '.shtml?gsGameId=' + id.toString() +
-                '&gsAppChannel=gongLue&timestamp=20211228',
-            });
+        for (const item of list) {
+          const obj = item as Record<string, Object>;
+          const info = obj['gameInfo'] as Record<string, Object>;
+          if (!info) {
+            continue;
           }
-          if (games.length > 0) {
-            return { data: games, fromNetwork: true };
+          const idValue: Object = info['id'];
+          if (typeof idValue !== 'number') {
+            continue;
           }
+          const id: number = idValue as number;
+          if (seenIds.has(id)) {
+            continue;
+          }
+          seenIds.add(id);
+          const platforms = info['platformNames'] as string[];
+          games.push({
+            title: String(obj['title'] || ''),
+            subtitle: platforms && platforms.length > 0 ? platforms.join(' / ') : '游戏资料',
+            cover: String(info['coverImageUrl'] || ''),
+            url: 'https://app.gamersky.com/autoinc/ku/kuinc_strategyset_list_static_6.0/' +
+              id.toString() + '.shtml?gsGameId=' + id.toString() +
+              '&gsAppChannel=gongLue&timestamp=20211228',
+          });
         }
       } catch (err) {
-        // 解析失败则降级
+        // 单页解析失败则继续下一页
       }
+    }
+    if (games.length > 0) {
+      return { data: games, fromNetwork: true };
+    }
+    // 网络通但确实无游戏结果（如"鬼武者"在部分词下为空），返回空列表，
+    // 不再用本地兜底，避免把不相关游戏混进结果。
+    if (networkOk) {
+      return { data: [], fromNetwork: true };
     }
     return { data: GameRepository.searchGameSetsLocal(kw), fromNetwork: false };
   }

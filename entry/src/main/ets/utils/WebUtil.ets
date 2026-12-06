@@ -60,18 +60,27 @@ export class WebUtil {
     if (!url) {
       return '';
     }
+    // 接口请求（含 /@/ 路径或 ContentUrl= 参数）绝不拦截。
+    // 正文页会发 XHR：router.gamersky.com/@/lists/getListElements?...ContentUrl=...xxx.shtml，
+    // 其 URL 同时含 gamersky.com 与 .shtml，早期版本误判为文章链接并 loadUrl，
+    // 导致整页被导航走 —— 表现为"正文一闪就变空白"。
+    if (url.includes('/@/') || url.includes('ContentUrl=') || url.includes('Contenturl=')) {
+      return '';
+    }
     // 已是官方 H5 / 第三方链接，不拦截
     if (url.includes('m.gamersky.com') || url.includes('app.gamersky.com')) {
       return '';
     }
-    // 游民 PC 站文章 .shtml -> H5 正文页
-    if (url.includes('gamersky.com') && url.includes('.shtml')) {
-      const resolved: string = WebUtil.resolveArticleUrl(url);
-      return WebUtil.decorateUrl(resolved, isDark);
-    }
     // 新版图文攻略 roadbooks -> 统一走 resolveArticleUrl（官方 APP 端 + 小程序参数）
     if (url.includes('gamersky.com/tools/guide-map/roadbooks/')) {
       return WebUtil.decorateUrl(WebUtil.resolveArticleUrl(url), isDark);
+    }
+    // 游民 PC 站文章 .shtml -> H5 正文页。
+    // 必须精确匹配"路径以 .shtml 结尾"（可带 query），避免误伤把 .shtml 放在
+    // 查询参数里的接口 URL。
+    if (/^https?:\/\/[^\/]*gamersky\.com\/[^\?#]*\.shtml(\?|$)/i.test(url)) {
+      const resolved: string = WebUtil.resolveArticleUrl(url);
+      return WebUtil.decorateUrl(resolved, isDark);
     }
     return '';
   }

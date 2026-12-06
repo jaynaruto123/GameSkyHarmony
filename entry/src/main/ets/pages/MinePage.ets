@@ -1,5 +1,6 @@
 import router from '@ohos.router';
 import promptAction from '@ohos.promptAction';
+import bundleManager from '@ohos.bundle.bundleManager';
 import { UserSession } from '../model/Models';
 import { AuthService } from '../utils/AuthService';
 import { ThemeColor } from '../utils/UIUtils';
@@ -13,6 +14,20 @@ import { ThemeColor } from '../utils/UIUtils';
 @Component
 struct MinePage {
   @StorageProp('session') session: UserSession = { loggedIn: false, phone: '', nickname: '', source: 'guest', cookie: '', userId: '', avatar: '' };
+  @State appVersion: string = '1.0.4';
+
+  aboutToAppear(): void {
+    // 运行时读取应用真实版本（app.json5 的 versionName），避免"关于"里版本号滞后。
+    try {
+      const info = bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION);
+      const v: string = info.versionName;
+      if (v && v.length > 0) {
+        this.appVersion = v;
+      }
+    } catch (err) {
+      // 读取失败保留默认值
+    }
+  }
 
   private goLogin(): void {
     router.pushUrl({ url: 'pages/LoginPage' });
@@ -123,7 +138,7 @@ struct MinePage {
 
           Column({ space: 0 }) {
             this.ActionRow('说', '关于游民星空', '鸿蒙版 · 攻略查询', () => {
-              promptAction.showToast({ message: '游民星空鸿蒙版 v1.0' });
+              promptAction.showToast({ message: '游民星空鸿蒙版 v' + this.appVersion });
             })
           }
           .width('100%').borderRadius(10).clip(true)

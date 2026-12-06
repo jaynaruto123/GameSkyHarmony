@@ -122,6 +122,11 @@ struct GuideDetailPage {
               WebUtil.inject(this.webController, WebUtil.EXPAND_JS);
             })
             .onLoadIntercept((event: OnLoadInterceptEvent) => {
+              // 只拦截主框架导航；XHR/图片/脚本等子请求一律放行，
+              // 否则正文页的相关内容 XHR（URL 含 .shtml 参数）会被误拦截导致整页空白。
+              if (!event.data.isMainFrame()) {
+                return false;
+              }
               // 正文内"点击此处查看/相关内容"等推荐文章是 PC 站 .shtml（404），
               // 拦截后转成官方 H5 正文页在当前 WebView 打开。
               const target: string = event.data.getRequestUrl();
