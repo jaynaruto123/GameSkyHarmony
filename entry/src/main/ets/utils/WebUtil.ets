@@ -167,6 +167,21 @@ export class WebUtil {
     'for(var i=0;i<a.length;i++){a[i].style.setProperty("display","none","important");}' +
     'if(++k>30)clearInterval(m);},300);';
 
+  /**
+   * 正文页链接改写脚本：把页面内指向游民 PC 站 .shtml 的文章链接，
+   * 原地改写成官方 H5 正文页地址（contentId），这样点击推荐文章可直接打开，
+   * 无需依赖原生 onLoadIntercept 拦截（实测该回调会误伤正文页的 XHR 导致整页空白）。
+   * 用定时扫描覆盖 H5 异步渲染出来的"相关内容"链接。
+   */
+  static readonly LINK_REWRITE_JS: string =
+    'var L=function(){var a=document.querySelectorAll("a[href*=\\".shtml\\"]");' +
+    'for(var i=0;i<a.length;i++){var h=a[i].getAttribute("href")||"";' +
+    'if(h.indexOf("m.gamersky.com")>=0||h.indexOf("app.gamersky.com")>=0)continue;' +
+    'var m=h.match(/(\\d+)\\.shtml/);' +
+    'if(m){a[i].setAttribute("href","https://m.gamersky.com/handbook/index.html?contentId="+' +
+    'm[1]+"&contentType=tieZi/gongLue&InGSApp=1&gsAppColorMode=light");}}};' +
+    'L();var lr=setInterval(L,1000);setTimeout(function(){clearInterval(lr);},30000);';
+
   /** 对控制器执行注入脚本（忽略执行失败） */
   static inject(controller: webview.WebviewController, script: string): void {
     try {

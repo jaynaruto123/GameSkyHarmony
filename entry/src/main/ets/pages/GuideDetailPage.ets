@@ -104,10 +104,12 @@ struct GuideDetailPage {
 
       if (this.showWeb) {
         if (this.url) {
-          // 用空 src 创建，等 controller 绑定并设好 UA 后再手动 loadUrl，
-          // 避免 Web 首帧用默认 UA 请求被游民识别为站外 → 空白/跳 PC 版。
+          // 直接用 src 加载正文页。实测 onLoadIntercept 会误伤正文页自身发出的
+          // XHR（URL 里含 ContentUrl=...shtml），一旦 loadUrl 就把整页导航走，
+          // 表现为"正文一闪就变空白"。因此不再使用原生导航拦截，
+          // 推荐文章链接改由 onPageEnd 注入的 JS 原地改写。
           Web({
-            src: '',
+            src: WebUtil.decorateUrl(WebUtil.resolveArticleUrl(this.url), this.webIsDark),
             controller: this.webController
           })
             .width('100%')
@@ -116,37 +118,12 @@ struct GuideDetailPage {
             .javaScriptAccess(true)
             .imageAccess(true)
             .onControllerAttached(() => {
-              // controller 绑定到 Web 后立即设置 UA，确保首次加载即被识别为 APP 内嵌
               WebUtil.applyUserAgent(this.webController);
-              const target: string = WebUtil.decorateUrl(WebUtil.resolveArticleUrl(this.url), this.webIsDark);
-              this.webController.loadUrl(target);
             })
             .onPageEnd(() => {
               WebUtil.inject(this.webController, WebUtil.CLEAN_JS);
               WebUtil.inject(this.webController, WebUtil.EXPAND_JS);
-            })
-            .onLoadIntercept((event: OnLoadInterceptEvent) => {
-              // 只拦截主框架导航；XHR/图片/脚本等子请求一律放行，
-              // 否则正文页的相关内容 XHR（URL 含 .shtml 参数）会被误拦截导致整页空白。
-              if (!event.data.isMainFrame()) {
-                return false;
-              }
-              // 正文内"点击此处查看/相关内容"等推荐文章是 PC 站 .shtml（404），
-              // 拦截后转成官方 H5 正文页在当前 WebView 打开。
-              const target: string = event.data.getRequestUrl();
-              const rewritten: string = WebUtil.interceptNavigation(target, this.webIsDark);
-              if (rewritten) {
-                this.webController.loadUrl(rewritten);
-                return true;
-              }
-              return false;
-            })
-            .onWindowNew((event: OnWindowNewEvent) => {
-              // 推荐文章若要求新窗口打开，取消新窗口并在当前 WebView 内导航。
-              const target: string = event.targetUrl;
-              event.handler.setWebController(null);
-              const rewritten: string = WebUtil.interceptNavigation(target, this.webIsDark);
-              this.webController.loadUrl(rewritten ? rewritten : WebUtil.decorateUrl(target, this.webIsDark));
+              WebUtil.inject(this.webController, WebUtil.LINK_REWRITE_JS);
             })
         } else {
           // 无原文链接时回退到本地结构化正文

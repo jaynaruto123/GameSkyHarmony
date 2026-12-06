@@ -321,19 +321,6 @@ struct Index {
           const rewritten: string = WebUtil.interceptNavigation(target, this.isDark);
           this.toolsController.loadUrl(rewritten ? rewritten : WebUtil.decorateUrl(target, this.isDark));
         })
-        .onLoadIntercept((event: OnLoadInterceptEvent) => {
-          // 只拦截主框架导航，XHR/子资源放行，避免误伤页面数据请求导致空白。
-          if (!event.data.isMainFrame()) {
-            return false;
-          }
-          const target: string = event.data.getRequestUrl();
-          const rewritten: string = WebUtil.interceptNavigation(target, this.isDark);
-          if (rewritten) {
-            this.toolsController.loadUrl(rewritten);
-            return true;
-          }
-          return false;
-        })
     }
     .width('100%')
     .layoutWeight(1)
