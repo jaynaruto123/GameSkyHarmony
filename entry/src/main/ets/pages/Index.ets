@@ -24,7 +24,7 @@ struct Index {
   private toolsController: webview.WebviewController = new webview.WebviewController();
 
   aboutToAppear(): void {
-    WebUtil.applyUserAgent(this.toolsController);
+    // UA 已在 EntryAbility 全局设置，页面级 setCustomUserAgent 会触发 WebView 重载。
     this.loadData();
     this.loadVideos();
   }

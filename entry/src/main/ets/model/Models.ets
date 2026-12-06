@@ -160,3 +160,20 @@ export interface WeaponInfo {
   mag: string;
 }
 
+/**
+ * 在线正文（来自 postPage/index 接口）
+ * 用于原生取正文 + 本地 HTML 渲染，绕开远程 H5 页的不稳定渲染链路。
+ */
+export interface OnlineArticle {
+  /** 正文 HTML（contentInHtml，图片已是绝对 URL） */
+  contentHtml: string;
+  /** 标题 */
+  title: string;
+  /** 各页名称（长度即总页数） */
+  pageNames: string[];
+  /** 当前页序号（pageIndex，0-based） */
+  pageIndex: number;
+  /** 是否取到有效正文 */
+  ok: boolean;
+}
+

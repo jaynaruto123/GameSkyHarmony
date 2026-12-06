@@ -3,7 +3,7 @@
  * 主数据源：真实在线接口（对齐 Android 版 ApiManager / GSAPI）
  * 降级数据源：从真实接口抓取的内置数据（离线可用）
  */
-import { GameSet, Article, Channel, ArticleDetail, ArticlePage, AttrItem, VideoGuide, WeaponInfo } from '../model/Models';
+import { GameSet, Article, Channel, ArticleDetail, ArticlePage, AttrItem, VideoGuide, WeaponInfo, OnlineArticle } from '../model/Models';
 import { REAL_GAME_SETS, REAL_SEARCH_ARTICLES } from './RealData';
 import { HttpUtil, HttpResult } from '../utils/HttpUtil';
 
@@ -182,6 +182,71 @@ export class GameRepository {
       return { data: [], fromNetwork: true };
     }
     return { data: GameRepository.searchGameSetsLocal(kw), fromNetwork: false };
+  }
+
+  /**
+   * 从文章 URL 中提取正文 contentId。
+   * 支持三种：?contentId=xxx、/xxx.shtml、path 末段数字。
+   */
+  static extractContentId(url: string): string {
+    if (!url) {
+      return '';
+    }
+    const idMatch: RegExpMatchArray | null = url.match(/contentId=(\d+)/);
+    if (idMatch) {
+      return idMatch[1];
+    }
+    const shtmlMatch: RegExpMatchArray | null = url.match(/(\d+)\.shtml/);
+    if (shtmlMatch) {
+      return shtmlMatch[1];
+    }
+    return '';
+  }
+
+  /**
+   * 在线获取图文攻略正文（postPage/index 接口）。
+   * pageNum 规则：0 或 1 = 第 1 页，2 = 第 2 页，依此类推（pageNum = 页码 + 1）。
+   * 用原生请求拿到干净正文 HTML，交给页面本地渲染，避免远程 H5 页在
+   * WebView 内因 UA / XHR / 注入脚本时序导致的"先显示后空白"。
+   */
+  static async fetchArticleContent(url: string, pageNum: number = 1): Promise<OnlineArticle> {
+    const empty: OnlineArticle = { contentHtml: '', title: '', pageNames: [], pageIndex: 0, ok: false };
+    const contentId: string = GameRepository.extractContentId(url);
+    if (!contentId) {
+      return empty;
+    }
+    // roadbooks（新版图文攻略）走独立数据接口，contentId 不适用，交给远程页兼容处理
+    if (url.includes('guide-map/roadbooks/')) {
+      return empty;
+    }
+    const path: string = 'postPage/index/6.0.0/0?contentId=' + contentId +
+      '&contentType=tieZi/gongLue&pageNum=' + pageNum.toString();
+    const res: HttpResult = await HttpUtil.get(path);
+    if (!(res.ok && res.data)) {
+      return empty;
+    }
+    try {
+      const post = res.data['post'] as Record<string, Object>;
+      if (!post) {
+        return empty;
+      }
+      const html: string = String(post['contentInHtml'] || '');
+      if (!html) {
+        return empty;
+      }
+      const names: string[] = (post['pageNames'] as string[]) || [];
+      const idxValue: Object = post['pageIndex'];
+      const idx: number = typeof idxValue === 'number' ? idxValue as number : 0;
+      return {
+        contentHtml: html,
+        title: String(post['title'] || ''),
+        pageNames: names,
+        pageIndex: idx,
+        ok: true,
+      };
+    } catch (err) {
+      return empty;
+    }
   }
 
   /** 本地搜索（降级用） */

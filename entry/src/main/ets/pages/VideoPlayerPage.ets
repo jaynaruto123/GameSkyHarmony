@@ -29,7 +29,7 @@ struct VideoPlayerPage {
   private webController: webview.WebviewController = new webview.WebviewController();
 
   aboutToAppear(): void {
-    WebUtil.applyUserAgent(this.webController);
+    // UA 已在 EntryAbility 全局设置，页面级 setCustomUserAgent 会触发 WebView 重载。
     const params = router.getParams() as Record<string, string>;
     if (params) {
       this.title = params.title || '';
