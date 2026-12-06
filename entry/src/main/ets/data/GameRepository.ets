@@ -78,7 +78,9 @@ export class GameRepository {
     const body: Record<string, Object> = {
       'searchKey': kw,
       'searchCatalog': 'gongLue',
-      'pageIndex': page,
+      // 游民 search 接口 pageIndex 为 0-based，调用方传 1-based 页码需 -1，
+      // 否则命中度最高的第 0 页结果会被整个跳过。
+      'pageIndex': Math.max(0, page - 1),
       'pageSize': 20,
       'deviceId': 'harmony',
     };
@@ -116,14 +118,15 @@ export class GameRepository {
     if (!kw) {
       return { data: [], fromNetwork: false };
     }
-    // 实测游民搜索接口存在 bug：pageSize 越大返回结果反而越少
-    // （"鬼武者" pageSize=10 返回 0 条，pageSize=5 才返回 2 条）。
-    // 因此固定用 pageSize=5，并循环翻页合并，既保证小众游戏能搜到，
-    // 也能像 pageSize=10 那样取满热门词（如"007"）的较多结果。
+    // 游民 search 接口 pageIndex 为 0-based；调用方传的是 1-based 页码，
+    // 必须 -1 转换，否则命中度最高的第 0 页会被整个跳过
+    // （"鬼武者：剑之道"恰好在第 0 页，旧代码从第 1 页请求导致永远搜不到）。
+    // 固定 pageSize=5 并循环翻页合并，兼顾小众游戏与"007"这类多结果热门词。
     const games: GameSet[] = [];
     const seenIds: Set<number> = new Set<number>();
     let networkOk: boolean = false;
-    for (let p: number = page; p < page + 4; p++) {
+    const startPage: number = Math.max(0, page - 1);
+    for (let p: number = startPage; p < startPage + 4; p++) {
       const body: Record<string, Object> = {
         'searchKey': kw,
         'searchCatalog': 'youXi',
@@ -237,7 +240,8 @@ export class GameRepository {
     const body: Record<string, Object> = {
       'searchKey': '视频攻略',
       'searchCatalog': 'gongLue',
-      'pageIndex': 1,
+      // 接口 pageIndex 为 0-based，从第 0 页开始才能取到首个视频攻略分组
+      'pageIndex': 0,
       'pageSize': 20,
       'deviceId': 'harmony',
     };
