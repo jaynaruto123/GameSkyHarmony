@@ -249,6 +249,73 @@ export class GameRepository {
     }
   }
 
+  /**
+   * 从游戏攻略集 H5 静态页解析真实文章列表。
+   * 页面里每条文章结构：
+   *   <div class="Strategy-item"><a href=".../<id>.shtml?...">
+   *     <div class="Strategy-imageBox"><img data-src="封面"></div><p>标题</p>
+   *   </a></div>
+   * 拿到真实 .shtml 地址后，正文页即可按 contentId 取到正文。
+   */
+  static async fetchGameArticles(gameUrl: string): Promise<Article[]> {
+    const result: Article[] = [];
+    if (!gameUrl || gameUrl.length === 0) {
+      return result;
+    }
+    // 补 APP 内嵌参数拿移动端静态页
+    const url: string = gameUrl + (gameUrl.includes('?') ? '&' : '?') + 'InGSApp=1';
+    const res: HttpResult = await HttpUtil.getUrl(url);
+    if (!res.ok || !res.data) {
+      return result;
+    }
+    const rawValue: Object = res.data['raw'];
+    const html: string = typeof rawValue === 'string' ? rawValue as string : '';
+    if (!html) {
+      return result;
+    }
+    try {
+      // 逐个 Strategy-item 解析
+      const itemRe: RegExp = /<div class="Strategy-item[^"]*"[^>]*>[\s\S]*?<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+      const seen: Set<string> = new Set<string>();
+      let m: RegExpExecArray | null;
+      while ((m = itemRe.exec(html)) !== null) {
+        let href: string = m[1];
+        const inner: string = m[2];
+        // 只取 handbook 文章
+        if (!href.includes('gamersky.com/handbook/') || !href.includes('.shtml')) {
+          continue;
+        }
+        // 去掉 APP 新窗口参数，保留纯文章地址
+        href = href.split('?')[0];
+        // 去掉分页后缀 _2/_3，按主文章 id 去重
+        const canonical: string = href.replace(/_(\d+)\.shtml/, '.shtml');
+        if (seen.has(canonical)) {
+          continue;
+        }
+        seen.add(canonical);
+        const titleMatch: RegExpMatchArray | null = inner.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+        const imgMatch: RegExpMatchArray | null = inner.match(/data-src="([^"]+)"/i);
+        let title: string = '';
+        if (titleMatch && titleMatch.length > 1) {
+          title = titleMatch[1].replace(/<[^>]*>/g, '').trim();
+        }
+        let cover: string = '';
+        if (imgMatch && imgMatch.length > 1) {
+          cover = imgMatch[1];
+          if (cover.startsWith('//')) {
+            cover = 'https:' + cover;
+          }
+        }
+        if (title) {
+          result.push({ title: title, cover: cover, url: canonical });
+        }
+      }
+    } catch (err) {
+      // 解析失败返回已解析部分
+    }
+    return result;
+  }
+
   /** 本地搜索（降级用） */
   static searchArticlesLocal(keyword: string): Article[] {
     const kw = keyword.trim().toLowerCase();

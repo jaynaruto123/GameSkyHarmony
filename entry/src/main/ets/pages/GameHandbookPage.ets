@@ -44,12 +44,14 @@ struct GameHandbookPage {
       this.subtitle = params.subtitle || '';
       this.url = params.url || '';
     }
+    // 先用本地数据占位，随后异步拉真实文章列表覆盖
     this.articles = GameRepository.getArticlesForGame({
       title: this.title,
       subtitle: this.subtitle,
       cover: this.cover,
       url: this.url
     });
+    this.loadRealArticles();
     // 记录浏览历史（按账号隔离）
     if (this.title) {
       HistoryService.addBrowseHistory({
@@ -60,6 +62,14 @@ struct GameHandbookPage {
         extra: this.subtitle,
         timestamp: Date.now(),
       });
+    }
+  }
+
+  /** 从攻略集 H5 页解析真实文章列表（带真实 .shtml 地址），成功后覆盖占位数据 */
+  private async loadRealArticles(): Promise<void> {
+    const real: Article[] = await GameRepository.fetchGameArticles(this.url);
+    if (real.length > 0) {
+      this.articles = real;
     }
   }
 
